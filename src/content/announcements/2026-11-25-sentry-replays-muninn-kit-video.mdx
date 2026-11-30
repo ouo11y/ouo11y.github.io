@@ -1,0 +1,71 @@
+---
+title: "Collector 0.7 sends Sentry replays to Muninn, and @ouo11y/kit 0.2 plays mobile video"
+description: "collector 0.6.1 stops the Sentry bridge from dropping events whose user.id is a number. collector 0.7.0 can turn Sentry replays into Muninn chunks, rrweb/2 for browsers and ouo-video/1 for mobile, and @ouo11y/kit 0.2.0 plays ouo-video/1 next to rrweb/2."
+date: 2026-11-25
+kind: release
+tags: [release, collector, sentry, muninn, kit, replay, upgrade]
+---
+
+import ReleaseTable from '../../components/announcements/ReleaseTable.astro';
+import Note from '../../components/Note.astro';
+
+Three releases came out on 25 November: collector 0.6.1 in the morning, then `@ouo11y/kit` 0.2.0 and collector 0.7.0 in the afternoon. rum-api, the grafana image, the Helm chart, Muninn and both SDKs did not change. They stay at the versions in [the last release](/announcements/2026-11-20-collector-0-6-sentry-mirrors/) and [the one before it](/announcements/2026-11-15-spec-sdks-muninn-kit/).
+
+<ReleaseTable train="sentry-replays-muninn" />
+
+## What is new
+
+### For a Sentry bridge: numeric user ids (collector 0.6.1)
+
+A Sentry SDK can send `user.id` as a number, for example after `Sentry.setUser({ id: 69 })` with a database id. Up to 0.6.0, the bridge could not read such an event and dropped it, so an app that sets a numeric user id after login lost its errors from that point on. From 0.6.1, the bridge accepts a `user.id` that is a string, a number or a boolean and keeps it as written. Any other shape becomes an empty user id and no longer drops the event. If your bridge runs 0.6.0 in front of an app with numeric user ids, upgrade.
+
+### For a Sentry bridge in front of Muninn (collector 0.7.0)
+
+The Sentry bridge has a new setting, `replay_wire`:
+
+- `legacy`, the default, works as before.
+- `muninn` turns each Sentry replay into `ouo.replay.chunk` records in scope `ouo.replay`, the shape [Muninn](/announcements/2026-11-15-spec-sdks-muninn-kit/) stores. Browser recordings become `rrweb/2` and mobile video replays become `ouo-video/1`.
+
+`muninn` needs a Collector that routes scope `ouo.replay` to Muninn 0.1.0 or newer. The collector's default configuration does not, and Muninn is still not in the [one-file stack](/docs/start/quickstart/) or the [Helm chart](/docs/operate/helm/). With 0.6.0's [mirrors](/announcements/2026-11-20-collector-0-6-sentry-mirrors/), a bridge that gets a copy of your production Sentry traffic can now store its replays in Muninn too.
+
+### For your own frontend: video replays in @ouo11y/kit 0.2.0
+
+`@ouo11y/kit` 0.1 played only `rrweb/2` and named the other formats as stored but not playable. 0.2.0 also plays `ouo-video/1`, the mobile video format: Sentry mobile replays sent through a 0.7 bridge with `replay_wire: muninn`, and one of the two formats `@ouo11y/react-native` 0.4 records. `ouo-frames/3` and `ouo-wireframe/1` are still named, not played.
+
+The video plays in a `<video>` element from an object URL, so the page that hosts the player must allow `blob:` media in its Content Security Policy:
+
+```http
+Content-Security-Policy: media-src 'self' blob:
+```
+
+The Grafana app still does not play replays from Muninn; the kit is the player for them.
+
+## Get it
+
+```bash
+docker pull ghcr.io/ouo11y/collector:0.7.0
+```
+
+```bash
+npm install @ouo11y/kit@0.2.0
+```
+
+The collector image is public and built for linux/amd64 and linux/arm64. In the one-file stack, set the version in `.env`:
+
+```ini
+OUO_COLLECTOR_VERSION=0.7.0
+```
+
+To stay on the 0.6 line with only the fix, pull `ghcr.io/ouo11y/collector:0.6.1` instead.
+
+## Upgrade
+
+- collector 0.6.1 is a patch: no setting changed.
+- collector 0.7.0 adds `replay_wire` and keeps `legacy` as the default, so a bridge you do not reconfigure sends replays as it did in 0.6.
+- `@ouo11y/kit` 0.2.0 lists no breaking change. If you play mobile video, add `blob:` to `media-src` as above.
+- Upgrade in the usual order: rum-api, then the grafana image, then the collector, then the SDKs. [Upgrading](/docs/operate/upgrade/) has the steps.
+- [Sentry bridge](/docs/operate/sentry-bridge/) and [Collector](/docs/operate/collector/) do not cover `replay_wire` yet, nor 0.6's mirrors and passthrough.
+
+<Note title="Which versions work together">
+collector 0.6 and 0.7 need rum-api 0.2.0 or newer. With `replay_wire: muninn`, collector 0.7 also needs a Collector that routes scope `ouo.replay` to Muninn 0.1.0 or newer. `@ouo11y/kit` 0.2 plays a manifest from Muninn 0.1.0 or newer and needs React 18 or newer. The last set released and verified together is still collector 0.5.0, rum-api 0.6.0, grafana image 0.6.0 and Helm chart 0.2.0. The chart's default collector is still 0.5.0.
+</Note>
