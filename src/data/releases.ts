@@ -96,7 +96,7 @@ export interface Release {
   note: string;          // one line, what a user gets
 }
 
-export type TrainId = 'first-tags' | 'ouo11y-images' | 'sdks-npm' | 'data-lifecycle' | 'funnels' | 'replay-tiles' | 'spec-sdks' | 'sentry-mirrors';
+export type TrainId = 'first-tags' | 'ouo11y-images' | 'sdks-npm' | 'data-lifecycle' | 'funnels' | 'replay-tiles' | 'spec-sdks' | 'sentry-mirrors' | 'sentry-replays-muninn';
 
 export interface Train { id: TrainId; title: string; announcement: string; }
 
@@ -110,6 +110,7 @@ export const trains: Train[] = [
   { id: 'replay-tiles', title: 'Replay tiles, native crash symbols, React Native 0.3', announcement: '2026-11-01-replay-tiles-react-native-0-3' },
   { id: 'spec-sdks', title: 'SDKs on the client spec, Muninn, the replay kit', announcement: '2026-11-15-spec-sdks-muninn-kit' },
   { id: 'sentry-mirrors', title: 'Collector 0.6: Sentry mirrors and passthrough', announcement: '2026-11-20-collector-0-6-sentry-mirrors' },
+  { id: 'sentry-replays-muninn', title: 'Sentry replays into Muninn, video in the kit', announcement: '2026-11-25-sentry-replays-muninn-kit-video' },
 ];
 
 export const releases: Release[] = [
@@ -210,10 +211,21 @@ export const releases: Release[] = [
     image: 'ghcr.io/ouo11y/muninn:0.2.0', digest: 'sha256:b4a1e95d346572372712aa8f6cd901146b96b9386d403126fe9b39da95fc3172',
     note: 'Source map and dSYM uploads with a per-project upload token, project delete and an audit log behind an admin token. Breaking.' },
 
-  // 20 November. No line in docs/compatibility.md for collector 0.6 yet, so no `needs`.
+  // 20 November.
   { pkg: 'collector', version: '0.6.0', at: '2026-11-20T13:16:21Z', train: 'sentry-mirrors', tagged: true,
     image: 'ghcr.io/ouo11y/collector:0.6.0', digest: 'sha256:24c72d71cbf6e38e6221ae8c7c1e60b560eedeb535fd9d078959b26cab314127',
+    needs: 'rum-api ≥ 0.2.0',
     note: 'Sentry bridge mirrors and passthrough to production Sentry, user reports held until their error, the file_storage extension Muninn needs.' },
+
+  // 25 November (npm publish time for the kit).
+  { pkg: 'collector', version: '0.6.1', at: '2026-11-25T10:54:35Z', train: 'sentry-replays-muninn', tagged: true,
+    image: 'ghcr.io/ouo11y/collector:0.6.1', digest: 'sha256:0fb6572381d4898d46b5736828d6a15e2f5e9159d4894a4e682edb285086ed41',
+    needs: 'rum-api ≥ 0.2.0', note: 'Fix: a Sentry event whose user.id is a number is no longer dropped by the bridge.' },
+  { pkg: 'collector', version: '0.7.0', at: '2026-11-25T15:35:53Z', train: 'sentry-replays-muninn', tagged: true,
+    image: 'ghcr.io/ouo11y/collector:0.7.0', digest: 'sha256:5351f3a72f4e0c20e23baa3736c216d3969a39abc46a1c9546d08981147f903d',
+    needs: 'rum-api ≥ 0.2.0 (replay_wire: muninn: Muninn ≥ 0.1.0)', note: 'The Sentry bridge can send Sentry replays as Muninn chunks: rrweb/2 for browsers, ouo-video/1 for mobile.' },
+  { pkg: 'kit', version: '0.2.0', at: '2026-11-25T15:35:47Z', train: 'sentry-replays-muninn', tagged: true,
+    needs: 'Muninn ≥ 0.1.0, React ≥ 18', note: 'Plays ouo-video/1, the mobile video format, as well as rrweb/2.' },
 ];
 
 // Announcements that are not releases, shown as flags on the timeline.
