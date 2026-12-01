@@ -1,0 +1,243 @@
+---
+title: "The o11y radar #4, week of 23 November 2026: Collector v0.166.0 redacts secrets and guards against bad UTF-8, an OpenTelemetry Swift 3.0 pre-release, the operator stops serving v1alpha1"
+description: A quiet holiday week with three upgrades to plan. Collector v0.166.0 makes dozens of contrib secrets redactable and changes Prometheus exporter defaults, OpenTelemetry Swift 3.0.0, tagged as a pre-release, folds the API and SDK back into one repo, operator v0.164.0 stops serving the v1alpha1 Collector API, and spec v1.63.0 ships named SDK components and span types.
+date: 2026-12-01
+issue: 4
+tags: [opentelemetry, collector, mobile, kubernetes, vendors, newsletter]
+inThisIssue:
+  - text: "Collector v0.166.0: secrets in 26 contrib components are now redacted, and the Prometheus exporter changes its defaults"
+    href: "#collector-0-166"
+  - text: "Operator v0.164.0 no longer serves `v1alpha1` OpenTelemetryCollector objects"
+    href: "#operator-0-164"
+  - text: "OpenTelemetry Swift 3.0.0 (a GitHub pre-release): API and SDK back in one repo, integrations behind package traits"
+    href: "#swift-3"
+  - text: "Spec v1.63.0: named SDK components, span type, and a stable exponential histogram to Prometheus mapping"
+    href: "#spec-1-63"
+  - text: "The OpenTelemetry demo's frontend now runs on `@opentelemetry/browser-sdk`"
+    href: "#demo-browser-sdk"
+---
+import Item from '../../components/newsletter/Item.astro';
+import ReleaseRadar from '../../components/newsletter/ReleaseRadar.astro';
+import StabilityMoves from '../../components/newsletter/StabilityMoves.astro';
+
+This issue covers 23 to 29 November, a short week in the United States. Few releases, but three of
+them need a look before you upgrade: Collector contrib v0.166.0, operator v0.164.0 and Swift 3.0.0.
+New Relic's post on hidden data loss in the Collector and the Collector Helm chart 0.184.0 came out
+on 30 November, one day after the window; they are in issue #5.
+
+## OpenTelemetry
+
+<StabilityMoves
+  caption="What changed maturity from 23 to 29 November. Click a name for the source."
+  moves={[
+    { what: 'Exponential histogram to Prometheus native histogram', from: 'development', to: 'stable', date: '2026-11-25', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5272', note: 'spec compatibility; merged, not yet released' },
+    { what: 'Reserved attributes in the semantic conventions doc', from: 'development', to: 'stable', date: '2026-11-25', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5434', note: 'includes `service.instance.id`; not yet released' },
+    { what: '`system.memory.state` and its `available` member', from: 'development', to: 'rc', date: '2026-11-23', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4360', note: 'semconv, merged, not yet released' },
+    { what: 'Collector `unroll` processor', from: 'alpha', to: 'beta', date: '2026-11-24', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.166.0', note: 'contrib v0.166.0' },
+  ]}
+/>
+
+<Item id="collector-0-166" title="Collector v0.166.0: redactable secrets, Prometheus exporter defaults, UTF-8 guards" label="breaking" date="2026-11-24"
+  why="This is the release most Collector users will touch this month. Secret options that used to print in clear text in logs, `print-config` output and OpAMP reports are now redacted, which changes their type, and the Prometheus exporter's naming and resource handling change by default."
+  todo="Before you upgrade, read the contrib breaking changes for the components you use. On the Prometheus exporter, drop `add_metric_suffixes` and `-exporter.prometheusexporter.DisableAddMetricSuffixes` (now a startup error) and move from `resource_to_telemetry_conversion` to `resource_constant_labels`. On the Elasticsearch exporter, check the new retry defaults. On `sql_query`, set `collection_interval: 10s` if you relied on the old default. If clients may send bad strings, try the `receiver.otlp.sanitizeInvalidUTF8` gate."
+  sources={[
+    { label: 'core v0.166.0', href: 'https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.166.0' },
+    { label: 'contrib v0.166.0', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.166.0' },
+    { label: 'releases v0.166.0', href: 'https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.166.0' },
+  ]}
+  deeper={[
+    { label: 'Kubernetes observability without a vendor, part 2: the collectors', href: '/blog/k8s-without-a-vendor-2-collectors/' },
+    { label: 'OTTL redaction at the edge', href: '/blog/ottl-redaction-at-the-edge/' },
+  ]}>
+
+Core came out on 23 November, contrib and the distributions on 24 November. In contrib, passwords,
+tokens, connection strings and client secrets in 26 receivers, exporters and extensions
+(Azure, SQL, Oracle, Pulsar, RabbitMQ, SNMP, GitHub and GitLab webhooks and more) become opaque
+strings that print as `[REDACTED]`. The Prometheus exporter now always uses `translation_strategy`
+for metric names and no longer copies resource attributes to every series by default. Core adds two
+opt-in feature gates for invalid UTF-8 in OTLP requests, one that rejects the bad items and one that
+replaces the bad bytes with U+FFFD, and it stops the OpAMP extension from reporting secrets that sit
+under a section disabled with `enabled: false`. The OpAMP supervisor drops `reports_remote_config`,
+and every distribution now ships a generated config schema.
+
+</Item>
+
+<Item id="spec-1-63" title="Spec v1.63.0: named SDK components, span type, OptIn metrics, Prometheus fixes" label="release" date="2026-11-23"
+  why="Last issue covered these changes as they merged; now they are in a release SDKs can implement. The Prometheus compatibility fixes affect anyone who scrapes or remote-writes between Prometheus and OpenTelemetry."
+  todo="Nothing to change until your SDK implements it. If you translate between Prometheus and OTLP, note that the whole `job` label becomes `service.name` for remote write, and `server.address` is dropped for localhost targets."
+  sources={[
+    { label: 'spec v1.63.0', href: 'https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.63.0' },
+    { label: 'spec PR #5272: exponential histogram to Prometheus stable', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5272' },
+    { label: 'spec PR #5321: OTEP, zstd for OTLP', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5321' },
+  ]}
+  deeper={[{ label: 'The math of percentiles and histograms', href: '/blog/math-percentiles-and-histograms/' }]}>
+
+Released 23 November. Beyond the named components, span type and traces data model from issue #3,
+it marks environment variables as context carriers stable, adds an `OptIn` advisory parameter so
+instruments can be off until a view enables them, adds `OTEL_METRIC_EXPORT_MAX_BATCH_SIZE`, and
+fixes several Prometheus conversion rules. After the release, on 25 November, the exponential
+histogram to Prometheus native histogram mapping was marked stable, and an OTEP to add `zstd` as an
+optional second OTLP compression codec next to `gzip` was merged.
+
+</Item>
+
+<Item id="semconv-week" title="Semantic conventions: system memory RC, day-long buckets, RPC SIG inactive" label="new" date="2026-11-27"
+  why="`system.memory.state` is on almost every host dashboard; release candidate is the last step before stable."
+  todo="Nothing until v1.46.0 is released. If you build host dashboards on `system.memory.usage`, plan on `used` and `available` as the states that will stay."
+  sources={[
+    { label: 'semconv PR #4360: system.memory.state RC', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4360' },
+    { label: 'semconv PR #4346: buckets up to a day', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4346' },
+    { label: 'semconv PR #4384: RPC SIG inactive', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4384' },
+  ]}>
+
+On 23 November `system.memory.state` and its `available` member moved to release candidate (the
+other members are deprecated), and the shared duration bucket guidance from issue #3 was extended
+to 12 and 24 hours. On 27 November the RPC semantic conventions SIG was marked inactive, following
+HTTP and database, with its approvers still listed.
+
+</Item>
+
+## Release radar
+
+<ReleaseRadar
+  from="2026-11-22"
+  to="2026-11-30"
+  caption="Dates are GitHub release dates (UTC). Outlined dots are majors, stable promotions or breaking changes."
+  releases={[
+    { area: 'Collector', project: 'opentelemetry-collector', version: 'v0.166.0', date: '2026-11-23', change: 'Opt-in gates to reject or sanitize invalid UTF-8 in OTLP; OpAMP no longer reports secrets under disabled sections.', href: 'https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.166.0' },
+    { area: 'Spec', project: 'opentelemetry-specification', version: 'v1.63.0', date: '2026-11-23', change: 'Named SDK components, span type, traces data model. See [above](#spec-1-63).', href: 'https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.63.0' },
+    { area: 'Kubernetes', project: 'helm: opentelemetry-collector', version: '0.183.0', date: '2026-11-23', change: 'The `kubeletMetrics` preset uses the `kubelet_stats` receiver name.', href: 'https://github.com/open-telemetry/opentelemetry-helm-charts/releases/tag/opentelemetry-collector-0.183.0' },
+    { area: 'Collector', project: 'opentelemetry-collector-contrib', version: 'v0.166.0', date: '2026-11-24', kind: 'breaking', change: 'Secrets become redactable; Prometheus exporter defaults change. See [above](#collector-0-166).', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.166.0' },
+    { area: 'Collector', project: 'opentelemetry-collector-releases', version: 'v0.166.0', date: '2026-11-24', change: 'Config schema for each distribution; `otelcol-k8s` Windows binaries for 386 and arm64.', href: 'https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.166.0' },
+    { area: 'Kubernetes', project: 'opentelemetry-operator', version: 'v0.164.0', date: '2026-11-25', kind: 'breaking', change: '`v1alpha1` no longer served; default .NET image drops .NET 8 and 9. See [below](#operator-0-164).', href: 'https://github.com/open-telemetry/opentelemetry-operator/releases/tag/v0.164.0' },
+    { area: 'Mobile', project: 'opentelemetry-swift', version: '3.0.0', date: '2026-11-27', kind: 'major', change: 'Pre-release. API and SDK back in the main repo; integrations behind package traits. See [below](#swift-3).', href: 'https://github.com/open-telemetry/opentelemetry-swift/releases/tag/3.0.0' },
+  ]}
+/>
+
+No releases in the window from JavaScript, the browser packages, Java, Python, Go, .NET or Android.
+
+<Item id="operator-0-164" title="Operator v0.164.0 stops serving v1alpha1 Collector objects" label="breaking" date="2026-11-25"
+  why="Any manifest, Helm chart or GitOps tool that still writes `apiVersion: opentelemetry.io/v1alpha1` gets a 404 after the upgrade, and .NET 8 or 9 pods lose auto-instrumentation."
+  todo="Search your manifests for `v1alpha1` and move them to `v1beta1`. On Kubernetes older than 1.30, rewrite stored objects with `kubectl get otelcol -A -o json | kubectl apply -f -`. For .NET 8 or 9 workloads, pin `spec.dotnet.image` to the 1.19.1 auto-instrumentation image the release notes name."
+  sources={[{ label: 'operator v0.164.0', href: 'https://github.com/open-telemetry/opentelemetry-operator/releases/tag/v0.164.0' }]}
+  deeper={[{ label: 'Kubernetes observability without a vendor, part 1: the blueprint', href: '/blog/k8s-without-a-vendor-1-blueprint/' }]}>
+
+Released 25 November. The default .NET auto-instrumentation image moves to 1.20.0, which follows
+.NET core 1.21.0 from issue #3. Also new: a feature gate to break the target allocator's
+`targets_remaining` metric down by job and namespace, and a fix for Python injection that stopped
+pods from starting when the platform annotation had an unsupported value.
+
+</Item>
+
+## Client-side and RUM
+
+<Item id="swift-3" title="OpenTelemetry Swift 3.0.0 (pre-release): one repo again, package traits, session sampling" label="breaking" date="2026-11-27"
+  why="A major version of the Swift SDK: it changes how you add the package, which dependencies it pulls, and which attributes you get. GitHub marks it as a pre-release; 2.6.0 is still the latest stable release."
+  todo="Try it on a branch, not in production yet. Read the README section “Migrating from 2.x”: no integration that needs a third-party package is on by default, so enable the trait for each one you use (for example `OTLPGRPC` for the gRPC exporter), and stop depending on the deprecated `opentelemetry-swift-core` repo. Check dashboards for renamed or removed attributes."
+  sources={[{ label: 'Swift 3.0.0 release', href: 'https://github.com/open-telemetry/opentelemetry-swift/releases/tag/3.0.0' }]}
+  deeper={[{ label: 'Browser SIG, 26 November 2026 (part 7)', href: '/blog/otel-browser-sig-2026-11-26/' }]}>
+
+Tagged 27 November as a pre-release. `OpenTelemetryAPI` and `OpenTelemetrySDK` live in the main repo again, and
+semantic conventions were updated, with some attributes renamed or removed. For mobile RUM: session
+sampling decisions are now persisted and applied across signals, new instrumentations report
+crashes through KSCrash and measure app launch, `app.installation.id` is emitted next to
+`device.id`, and many URLSession fixes record `error.type`, use method-only span names and end
+spans for tasks that nothing else reported.
+
+</Item>
+
+<Item id="demo-browser-sdk" title="The OpenTelemetry demo's frontend moves to browser-sdk" label="new" date="2026-11-26"
+  why="The demo is where many teams copy their first browser setup from. It now shows the new browser SDK rather than the older web packages."
+  todo="If you based your web setup on the demo, compare it with the new `src/frontend/utils/telemetry` code. No browser package was released this week; a 0.9.2 release PR that skips fetch and XHR spans for suppressed requests is open."
+  sources={[
+    { label: 'demo PR #4329', href: 'https://github.com/open-telemetry/opentelemetry-demo/pull/4329' },
+    { label: 'browser PR #559: skip suppressed fetch and XHR', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/559' },
+    { label: 'semconv PR #4363: app and session reserved', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4363' },
+  ]}
+  deeper={[{ label: 'Browser SIG, 26 November 2026 (part 7)', href: '/blog/otel-browser-sig-2026-11-26/' }]}>
+
+Merged 26 November, marked breaking for the demo itself. In semantic conventions, the `app` and
+`session` namespaces are now reserved for the client-side registry, following last week's
+deprecations; the client-side pull requests that add them were still open on 29 November. There
+was no Browser SIG meeting on 26 November.
+
+</Item>
+
+## Vendors
+
+Only what each company announced itself, in our words. Nothing here is an endorsement.
+
+<Item id="vendors-week" title="Elastic and Sentry: Android crash-free sessions, PHP runtime metrics, Expo Router" label="vendor" date="2026-11-26"
+  why="Two of the three are about mobile RUM, and the PHP metrics were contributed to the OpenTelemetry PHP project, not only to one product."
+  todo="Nothing to do unless you use these products. If you run PHP with OpenTelemetry, the runtime metrics package is worth a look."
+  sources={[
+    { label: 'Elastic: crash-free sessions and ANRs with EDOT Android', href: 'https://www.elastic.co/observability-labs/blog/edot-android-crash-free-sessions-anr' },
+    { label: 'Elastic: PHP runtime metrics', href: 'https://www.elastic.co/observability-labs/blog/opentelemetry-php-runtime-metrics' },
+    { label: 'Sentry: Expo Router and the React Native SDK', href: 'https://blog.sentry.io/expo-router-react-native-sdk/' },
+  ]}>
+
+- **Elastic** (24 November): a walkthrough of crash-free-session and ANR views for Android apps instrumented with EDOT Android. EDOT does not detect ANRs on its own; the example reads Android's exit reasons on the next launch.
+- **Elastic** (26 November): an OpenTelemetry PHP runtime metrics package (memory, garbage collection, OPcache, CPU), contributed upstream and bundled in EDOT PHP 1.8.0 and the OpenTelemetry PHP distro 0.6.0.
+- **Sentry** (24 November): the React Native SDK registers its Expo Router integration on its own, adding navigation tracing and route error boundaries, plus Time to Full Display and tracking of Expo SDK 56 native fetch requests.
+
+</Item>
+
+## Community and events
+
+<Item id="events-dates" title="Dates ahead: FOSDEM schedules, KubeCon EU acceptances" label="event" date="2026-11-29"
+  why="If you submitted a talk, the answers arrive next week."
+  sources={[
+    { label: 'FOSDEM 2027 key dates', href: 'https://fosdem.org/2027/calendar/' },
+    { label: 'KubeCon + CloudNativeCon Europe 2027 CFP', href: 'https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/cfp/' },
+    { label: 'OTel Unplugged EU 2027', href: 'https://opentelemetry.io/blog/2026/otel-unplugged-fosdem-2027/' },
+  ]}>
+
+FOSDEM developer rooms publish their schedules on 7 December, ahead of FOSDEM on 30 and 31 January
+2027 in Brussels, with OTel Unplugged EU the day after. KubeCon + CloudNativeCon Europe, 15 to 18
+March 2027 in Barcelona, sends talk decisions on 7 December and announces its schedule on 9
+December.
+
+</Item>
+
+## Reading list
+
+Posts from the window that taught us something, summarised in our words.
+
+<Item id="read-tail-sampling" title="Tail sampling traces on the edge" label="read" date="2026-11-23"
+  why="A clear statement of why head sampling loses the traces you need most, and what a tail sampling policy set looks like in practice."
+  sources={[{ label: 'Marcel Birkner, Dash0 blog', href: 'https://www.dash0.com/blog/tail-sampling-on-the-edge' }]}
+  deeper={[{ label: 'The math of sampling', href: '/blog/math-sampling/' }]}>
+
+Explains how probabilistic head sampling splits traces and drops errors and slow requests, and how
+a tail sampler decides after the trace is complete. The example policy keeps every error, every
+trace over 500 ms and 1% of the rest, with rate limits on top.
+
+</Item>
+
+<Item id="read-mainframe" title="Tracing legacy backends with OpenTelemetry" label="read" date="2026-11-25"
+  why="Most real traces end at a system no SDK reaches; this shows how to make that edge visible instead of silent."
+  sources={[{ label: 'Rishi Agrawal, Last9 blog', href: 'https://last9.io/blog/mainframe-observability-opentelemetry/' }]}>
+
+Puts a span at the boundary to the mainframe and carries a transaction ID across it, then collects
+the legacy system's logs with the Collector's `filelog` receiver so both sides can be joined. It
+notes there is no official COBOL SDK or auto-instrumentation.
+
+</Item>
+
+## From ouo11y
+
+<Item id="ours" title="Our week" label="ours" date="2026-11-27"
+  why="We write the hands-on version of what this newsletter reports."
+  sources={[
+    { label: 'Browser SIG, 26 November 2026', href: '/blog/otel-browser-sig-2026-11-26/' },
+    { label: 'Collector 0.7: Sentry replays to Muninn, @ouo11y/kit 0.2', href: '/announcements/2026-11-25-sentry-replays-muninn-kit-video/' },
+  ]}>
+
+Part 7 of [OpenTelemetry in the browser](/blog/series/opentelemetry-in-the-browser/) covered the
+week with no Browser SIG call. On 25 November we released collector 0.6.1 and 0.7.0, which turns
+Sentry replays into Muninn chunks, and `@ouo11y/kit` 0.2.0, which plays mobile video replays.
+
+</Item>
+
+Seen something we should cover next week, or a mistake? Write to
+[news@ouo11y.com](mailto:news@ouo11y.com).
