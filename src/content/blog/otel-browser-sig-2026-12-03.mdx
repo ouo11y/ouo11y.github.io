@@ -1,0 +1,169 @@
+---
+title: "Browser SIG, 3 December 2026: browser-instrumentation 0.13.0 changes exception messages, and resource detectors land for browser-sdk 0.10.0"
+description: "The Browser SIG met on 3 December for the first time since 19 November. browser-sdk 0.9.2, browser-instrumentation 0.13.0 (breaking: thrown non-Error values) and browser-api 0.3.0 reached npm on 2 December, resource detectors merged for browser-sdk 0.10.0, and the browser and device conventions moved to the client-side registry."
+date: 2026-12-04
+tags: [opentelemetry, browser, community]
+series: "OpenTelemetry in the browser"
+part: 8
+---
+import Note from '../../components/Note.astro';
+import BrowserHistory from '../../components/diagrams/BrowserHistory.astro';
+import Flow from '../../components/diagrams/Flow.astro';
+
+[Part 7](/blog/otel-browser-sig-2026-11-26/) covered a quiet week with no meeting. This part covers **27 November to 4 December 2026**, and the meeting of **3 December**. It is a busy week: three packages reached npm, one of them with a breaking change, a second breaking change merged for the next SDK release, and the `browser` and `device` conventions now have their new home.
+
+<Note title="Sources for this post">
+The SIG's public [meeting notes](https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ) (read on 4 December 2026), merged and open PRs, issues and releases in [opentelemetry-browser](https://github.com/open-telemetry/opentelemetry-browser), [opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js), [opentelemetry-demo](https://github.com/open-telemetry/opentelemetry-demo), [semantic-conventions](https://github.com/open-telemetry/semantic-conventions) and [semantic-conventions-client-side](https://github.com/open-telemetry/semantic-conventions-client-side), and the npm registry. No recordings, Slack or YouTube.
+</Note>
+
+<Note type="tip" title="The short answer, 4 December 2026">
+Use `@opentelemetry/browser-sdk@0.9.2` and `@opentelemetry/browser-instrumentation@0.13.0` with `@opentelemetry/api@1.10.0`. Before you move to 0.13.0, check anything that reads the exception message of thrown values that are not `Error` objects ([below](#browser-instrumentation-0130-is-breaking-for-thrown-non-error-values)). browser-sdk 0.10.0 is next and is breaking only if you start the SDKs per signal with your own resource.
+</Note>
+
+## The week at a glance
+
+<BrowserHistory
+  caption="27 November to 4 December 2026. Every entry links its PR, release or the meeting notes. Untick a track to hide it."
+  tracks={[
+    { id: 'sig', label: 'SIG meeting', tone: 'info' },
+    { id: 'repo', label: 'opentelemetry-browser', tone: 'ok' },
+    { id: 'conv', label: 'Conventions', tone: 'accent' },
+    { id: 'js', label: 'OTel JS and demo', tone: 'warn' },
+  ]}
+  items={[
+    { date: '2026-11-29', track: 'repo', title: 'Unsupported browser APIs log at debug level, not error (#570)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/570' },
+    { date: '2026-12-01', track: 'repo', title: 'Breaking: thrown non-Error values are normalized (#494)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/494' },
+    { date: '2026-12-01', track: 'repo', title: 'Clicks on SVG targets are captured (#550)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/550' },
+    { date: '2026-12-02', track: 'conv', title: 'Core deprecates browser.* (#4337)', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4337' },
+    { date: '2026-12-02', track: 'repo', title: 'INP attribution as event attributes (#486)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/486' },
+    { date: '2026-12-02', track: 'repo', title: 'browser-sdk 0.9.2, browser-instrumentation 0.13.0, browser-api 0.3.0 on npm', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.13.0' },
+    { date: '2026-12-02', track: 'js', title: 'OTel JS 3.1.2 and experimental 0.302.0', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.2' },
+    { date: '2026-12-02', track: 'conv', title: 'Client-side registry takes browser (#62) and device (#51)', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/pull/62' },
+    { date: '2026-12-03', track: 'sig', title: 'SIG meeting: demo, resource detectors, distro attributes', href: 'https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ' },
+    { date: '2026-12-03', track: 'repo', title: 'Breaking: resource detectors in the SDK (#555)', body: 'Not on npm yet; release PR #585 lists it as browser-sdk 0.10.0.', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/555' },
+    { date: '2026-12-04', track: 'js', title: 'Demo React Native app aligns session.id with the frontend (#4444)', href: 'https://github.com/open-telemetry/opentelemetry-demo/pull/4444' },
+  ]}
+/>
+
+## The meeting of 3 December
+
+Ten people attended, from Datadog, Elastic, Grafana Labs, Microsoft, Corridora, Palo Alto Networks, Google and Honeycomb. The [notes](https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ) list three items and record no decisions in writing. What happened afterwards is in the linked PRs and issues.
+
+- **The demo on browser-sdk.** The migration of the OpenTelemetry demo frontend that part 7 described ([opentelemetry-demo #4329](https://github.com/open-telemetry/opentelemetry-demo/pull/4329)) was noted as merged, with a follow-up about `session.id`. That follow-up is [opentelemetry-demo #4442](https://github.com/open-telemetry/opentelemetry-demo/issues/4442), opened on 3 December: the demo's browser telemetry gets a new `session.id` far too often. The issue traces it to the demo's load generator, which closes and recreates the Playwright browser context on every task, so the `localStorage` entry where the session is kept is wiped each time. It is still open. Separately, [#4444](https://github.com/open-telemetry/opentelemetry-demo/pull/4444), merged on 4 December, gives the demo's React Native app the same session rules as the frontend (30 minutes of inactivity or 4 hours) and moves its user id to `enduser.id`.
+- **Resource detectors, "ok to merge?"** The question was about [#555](https://github.com/open-telemetry/opentelemetry-browser/pull/555). Before the merge, its author wrote that, as discussed in the SIG, the special handling for `telemetry.sdk.*` and `telemetry.distro.*` was taken out of the PR. It merged at 19:30 UTC the same day. Details [below](#resource-detectors-merged-for-browser-sdk-0100).
+- **Distro name and version attributes**, [issue #573](https://github.com/open-telemetry/opentelemetry-browser/issues/573). Today the browser SDK reports `telemetry.sdk.name=opentelemetry`, `telemetry.sdk.language=webjs` and the **OTel JS core** version as `telemetry.sdk.version`, the same three values a hand-built OTel JS setup sends, so a backend cannot tell them apart. The options in the issue are to add `telemetry.distro.name=opentelemetry-browser` with the browser SDK version in `telemetry.distro.version`, as the Java agent and .NET auto-instrumentation do, or to put the browser SDK version in `telemetry.sdk.version`, as Android and Swift do. One comment favours the first. The issue is open.
+
+## What shipped on 2 December
+
+The release PR part 7 watched ([#571](https://github.com/open-telemetry/opentelemetry-browser/pull/571)) merged, and npm got three versions at 05:29 UTC:
+
+| Package | Version | What changed |
+|---|---|---|
+| [`@opentelemetry/browser-sdk`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.9.2) | 0.9.2 | Keeps the registered diag logger ([#566](https://github.com/open-telemetry/opentelemetry-browser/pull/566)); moves to browser-api 0.3.0. |
+| [`@opentelemetry/browser-instrumentation`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.13.0) | 0.13.0 | **Breaking**: [#494](https://github.com/open-telemetry/opentelemetry-browser/pull/494). Also [#564](https://github.com/open-telemetry/opentelemetry-browser/pull/564), [#486](https://github.com/open-telemetry/opentelemetry-browser/pull/486), [#559](https://github.com/open-telemetry/opentelemetry-browser/pull/559), [#550](https://github.com/open-telemetry/opentelemetry-browser/pull/550), [#570](https://github.com/open-telemetry/opentelemetry-browser/pull/570). |
+| [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-api-v0.3.0) | 0.3.0 | The `NotSupportedError` convention from #570 and the API part of #564. |
+
+All three still need `@opentelemetry/api` `>=1.10.0 <1.11.0`.
+
+### browser-instrumentation 0.13.0 is breaking for thrown non-Error values
+
+[#494](https://github.com/open-telemetry/opentelemetry-browser/pull/494) fixes [#488](https://github.com/open-telemetry/opentelemetry-browser/issues/488): throwing a number, a plain object or a `Symbol` used to produce an exception event with no message. Now the thrown value is turned into a string with `String(value)` and used first; the browser's own event message is used only when there is no value or it cannot be converted. The `applyCustomAttributes` hook gets the original thrown value as a second argument, so it can still read fields such as `status` from a thrown object. A thrown plain object now gives the message `[object Object]`, so if you want something readable from objects your code throws, build it in that hook.
+
+The rest of 0.13.0, in short:
+
+- **Server trace from meta tags** ([#564](https://github.com/open-telemetry/opentelemetry-browser/pull/564)): the document load instrumentation joins the server trace from a `traceparent` meta tag, as described in [part 6](/blog/otel-browser-sig-2026-11-19/).
+- **INP attribution as attributes** ([#486](https://github.com/open-telemetry/opentelemetry-browser/pull/486)): a new `includeAttribution` option puts the INP attribution fields on the web-vitals event as attributes, so you can filter slow interactions by target or script without parsing the body. `includeRawAttribution` still controls the JSON body. Both default to `false`, and the attribute names stay experimental until [client-side #35](https://github.com/open-telemetry/semantic-conventions-client-side/issues/35) settles them.
+- **Suppressed requests** ([#559](https://github.com/open-telemetry/opentelemetry-browser/pull/559)): fetch and XHR do nothing for requests made under `suppressTracing()`, such as the exporters' own, as part 7 described.
+- **SVG clicks** ([#550](https://github.com/open-telemetry/opentelemetry-browser/pull/550)): the user action instrumentation now records clicks whose target is an SVG element, such as an icon inside a button. Before, those clicks were dropped.
+- **Quieter console in Firefox and Safari** ([#570](https://github.com/open-telemetry/opentelemetry-browser/pull/570)): `long-animation-frame` and `element-timing` used to log `init failed` at error level on every page load in browsers without those entry types. They now log at debug level and stay off.
+
+One fix merged after the release: [#583](https://github.com/open-telemetry/opentelemetry-browser/pull/583) makes long-animation-frame log timestamps go through the logs SDK's time conversion, like the other timing instrumentations. That prepares for [opentelemetry-js #7256](https://github.com/open-telemetry/opentelemetry-js/pull/7256), still open, which corrects timestamps after the computer sleeps (browsers pause `performance.now()` during sleep).
+
+## Resource detectors merged for browser-sdk 0.10.0
+
+[#555](https://github.com/open-telemetry/opentelemetry-browser/pull/555), merged 3 December, fixes [#460](https://github.com/open-telemetry/opentelemetry-browser/issues/460). It is in the open release PR [#585](https://github.com/open-telemetry/opentelemetry-browser/pull/585) as **browser-sdk 0.10.0**, marked breaking. According to the updated README:
+
+- `startBrowserSdk` and `quickStartBrowserSdk` take a `resourceDetectors` list. Detectors run once, and logs and traces share one resource, exposed as `sdk.resource`. None run by default.
+- Later detectors win collisions; `resourceAttributes` override detected values, and `serviceName` and `serviceVersion` override both.
+- Startup stays synchronous. The built-in processors wait for asynchronous resource attributes before they export; if you read them yourself, await `sdk.resource.waitForAsyncAttributes()` first.
+- `startTracesSdk` and `startLogsSdk` accept a ready-made `resource`, used as is. Passing it together with `serviceName`, `serviceVersion` or `resourceAttributes` is now a type error. This is the breaking part.
+
+Part 7 showed the manual way to add the browser detector. With 0.10.0 it becomes one option:
+
+```js
+import { startBrowserSdk } from '@opentelemetry/browser-sdk';
+import { browserDetector } from '@opentelemetry/browser-sdk/browser-detector';
+
+const sdk = startBrowserSdk({
+  serviceName: 'my-app',
+  resourceDetectors: [browserDetector],
+});
+```
+
+This is the README example. We did not run it: 0.10.0 is not on npm yet.
+
+Also on the OTel JS side, [experimental 0.302.0](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental%2Fv0.302.0) soft-deprecates `@opentelemetry/opentelemetry-browser-detector` in favour of `@opentelemetry/browser-sdk/browser-detector`: a README notice and `@deprecated` on the export, no `npm deprecate` yet.
+
+## The breaking queue
+
+Two open PRs have `!` in their title, both approved:
+
+- [#495](https://github.com/open-telemetry/opentelemetry-browser/pull/495): the full export URL per signal in `startBrowserSdk`, as agreed in [#493](https://github.com/open-telemetry/opentelemetry-browser/issues/493#issuecomment-7014837824).
+- [#578](https://github.com/open-telemetry/opentelemetry-browser/pull/578): `NavigationInstrumentation` uses the Navigation API by default, described in part 7.
+
+#494 and #555 left the queue by merging. Of the non-breaking PRs part 7 tracked, [#482](https://github.com/open-telemetry/opentelemetry-browser/pull/482) (keep export requests out of resource timing) and [#563](https://github.com/open-telemetry/opentelemetry-browser/pull/563) (document load context for timing events) are approved and open. The signed URL redaction [#472](https://github.com/open-telemetry/opentelemetry-browser/pull/472) went from two approvals to changes requested.
+
+## Browser and device conventions move to the client-side registry
+
+Part 7 showed `session`, `app` and `device` deprecated in core, waiting for the client-side half. This week most of that half merged, and `browser` followed:
+
+- Core [#4337](https://github.com/open-telemetry/semantic-conventions/pull/4337), merged 2 December, deprecates the `browser.*` attributes, the `browser.web_vital` event and the `browser.document` entity in favour of the client-side registry.
+- Client-side [#62](https://github.com/open-telemetry/semantic-conventions-client-side/pull/62) (browser) and [#51](https://github.com/open-telemetry/semantic-conventions-client-side/pull/51) (device) merged on 2 December. #62 keeps types, stability, examples and enum members from core v1.45.0.
+- Client-side [#48](https://github.com/open-telemetry/semantic-conventions-client-side/pull/48) (`session` and `app`) is approved and had its conflicts resolved on 2 December, but has not merged.
+
+<Flow
+  caption="Where the client-side namespaces are defined on 4 December 2026. Attribute names do not change at any step."
+  columns={[
+    { label: 'Released', nodes: [{ title: 'Core v1.45.0', sub: '2 November. All four namespaces active', tone: 'ok' }], arrow: 'deprecated on main' },
+    { label: 'Core main', nodes: [{ title: 'Deprecated, "moved"', sub: '<code>session</code>, <code>app</code>, <code>device</code>, <code>browser</code>', tone: 'warn' }], arrow: 'defined in' },
+    { label: 'Client-side main', nodes: [{ title: 'browser, device: merged', sub: '#62, #51', tone: 'ok' }, { title: 'session, app: approved', sub: '#48, not merged', tone: 'info' }] },
+  ]}
+/>
+
+No release carries any of this yet: core is still at [v1.45.0](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0) and the client-side registry at [v0.1.0-dev](https://github.com/open-telemetry/semantic-conventions-client-side/releases/tag/v0.1.0-dev). Part 7's advice holds: keep the names you emit, and if you generate code or docs from the core registry, add the client-side one as a source.
+
+## OpenTelemetry JS, npm and mobile
+
+**OpenTelemetry JS** released [3.1.2](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.2) and [experimental 0.302.0](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental%2Fv0.302.0) on 2 December. 3.1.2 is a bug fix (no warning for `undefined` resource attributes) and performance work in `core`, `sdk-trace` and `sdk-logs`. 0.302.0 is mostly Node.js and declarative configuration; for the browser it carries the detector soft deprecation above and a fix to the `otel.component.type` values of the JSON OTLP exporters.
+
+**Two copies of core in a fresh install.** browser-sdk 0.9.2 asks for `^3.1.1` of `core`, `resources`, `sdk-trace` and `sdk-logs`, so a fresh install takes 3.1.2. Its exporters, at 0.301.2, pin `3.1.1` exactly. We ran this on 4 December with Node 24.15.0:
+
+```bash
+npm install @opentelemetry/browser-sdk@0.9.2 @opentelemetry/browser-instrumentation@0.13.0 @opentelemetry/api@1.10.0
+```
+
+`npm ls --all` then shows both `@opentelemetry/core@3.1.2` and `@opentelemetry/core@3.1.1` (and two versions of `resources`, `sdk-trace` and `sdk-logs`), which a bundler includes twice. The browser-sdk range `^0.301.2` does not allow the 0.302.0 exporters, so it stays this way until the SDK moves. If bundle size matters to you, an npm `overrides` block in your `package.json` that pins `@opentelemetry/core`, `@opentelemetry/resources`, `@opentelemetry/sdk-trace` and `@opentelemetry/sdk-logs` to `3.1.1` gave us a single copy of each, with `npm ls` reporting no errors. We checked the dependency tree only; we did not bundle or run the result in a browser.
+
+**npm deprecation flags** are as in part 7: `sdk-trace-web`, `sdk-trace-base` and `api-events` are flagged; `instrumentation-fetch`, `instrumentation-xml-http-request`, `instrumentation-document-load`, `instrumentation-user-interaction`, `instrumentation-long-task`, `instrumentation-web-exception`, `instrumentation-browser-navigation` and `auto-instrumentations-web` are not. [#209](https://github.com/open-telemetry/opentelemetry-browser/issues/209), the plan to soft-deprecate them first and run `npm deprecate` later, is still open.
+
+**Mobile.** Nothing new for RUM since part 7: OpenTelemetry Swift's latest is still the [3.0.0 pre-release](https://github.com/open-telemetry/opentelemetry-swift/releases/tag/3.0.0) and Android's [1.9.0](https://github.com/open-telemetry/opentelemetry-android/releases/tag/v1.9.0).
+
+## What it means if you instrument a web app today
+
+- **If you are on browser-sdk 0.9.1 and browser-instrumentation 0.12.1**, move to 0.9.2 and 0.13.0 together. Before you do, look for alerts, dashboards or grouping rules that match empty exception messages, or the browser's generic message, for thrown values that are not `Error` objects: those events now carry `String(value)`.
+- **If your code throws plain objects** (an API response, for example), use the second argument of `applyCustomAttributes` to record the fields you need, because the message becomes `[object Object]`.
+- **If you filter INP by target or script**, turn on `includeAttribution` instead of parsing the JSON body. Treat the attribute names as experimental.
+- **If you saw `init failed` errors** from long-animation-frame or element-timing in Firefox or Safari, 0.13.0 makes them debug messages. Nothing else changes.
+- **If you call `startTracesSdk` or `startLogsSdk` with your own `resource`** and also pass `serviceName`, `serviceVersion` or `resourceAttributes`, fold those into the resource now; browser-sdk 0.10.0 makes the combination a type error.
+- **If you merge `browserDetector` in by hand**, keep doing so for now and switch to `resourceDetectors` when 0.10.0 is on npm.
+- **If you identify the browser SDK in your backend by `telemetry.sdk.*`**, you cannot do that reliably yet; follow [#573](https://github.com/open-telemetry/opentelemetry-browser/issues/573).
+
+**What we ran.** On 4 December 2026, the `npm install` above in an empty folder with Node 24.15.0, `npm ls --all` before and after the `overrides` block, and `npm view` for the versions and deprecation flags. We did not run the new versions in a browser this week; the behaviour above comes from the PRs and release notes linked.
+
+## What to watch next week
+
+- **The 10 December meeting**, and whether [#573](https://github.com/open-telemetry/opentelemetry-browser/issues/573) settles on `telemetry.distro.*`.
+- **Release PR [#585](https://github.com/open-telemetry/opentelemetry-browser/pull/585)**: browser-sdk 0.10.0 with resource detectors and browser-instrumentation 0.13.1 with #583. We will run `resourceDetectors` when it reaches npm, and check whether the exporters move to 0.302.0.
+- **Whether #495 and #578 join 0.10.0** or wait for a later breaking release.
+- **Client-side [#48](https://github.com/open-telemetry/semantic-conventions-client-side/pull/48)**, the last piece of the session and app move, and the first core release with the deprecations.
+- **The demo's `session.id` follow-up**, [opentelemetry-demo #4442](https://github.com/open-telemetry/opentelemetry-demo/issues/4442).
