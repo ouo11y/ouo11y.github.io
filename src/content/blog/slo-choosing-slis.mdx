@@ -2,6 +2,7 @@
 title: "SLOs from first principles, part 2: choosing SLIs, including the user's view"
 description: Availability, latency, quality and freshness as good-over-valid ratios; request-based and window-based SLIs; where to measure; and why healthy sessions per release are a strong user-facing SLI, with their traps.
 date: 2026-10-29
+updated: 2026-12-04
 tags: [slo, sre, sli, rum, latency]
 series: "SLOs from first principles"
 part: 2
@@ -105,7 +106,7 @@ And it has traps. Know them before you set a target:
 - **Sampling and blockers change the denominator.** If some sessions are not sent (sampling, ad blockers, consent), make sure the ones that are sent are not biased toward healthy ones.
 
 <Note type="caution" title="Today, the healthy share lives in ouo11y, not in Prometheus">
-ouo11y shows the share of each status in its Grafana app and from the rum-api endpoint `GET /v1/stats/health`. It does not export session counts as Prometheus counters, so the Sloth rules in [part 4](/blog/slo-hands-on-sloth-prometheus/) cannot read it directly. To run burn-rate alerts on sessions you would need counters of ended sessions by status, for example produced from the `session.end` events in the collector. We have not built or tested that here.
+ouo11y computes the share of each status with the health reader in `ouo-go`, for the Grafana app you build on it. It does not export session counts as Prometheus counters, so the Sloth rules in [part 4](/blog/slo-hands-on-sloth-prometheus/) cannot read it directly. To run burn-rate alerts on sessions you would need counters of ended sessions by status, for example produced from the `session.end` events in the collector. We have not built or tested that here.
 </Note>
 
 ## A starting set for a shop

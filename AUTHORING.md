@@ -8,7 +8,7 @@ page needs the repo to make sense, it is not done.
 
 1. **Everything on the site.** Never send readers to GitHub to read a guide or copy a file. Embed
    the file with `<QuickstartFile>`, offer the finished folder with `<Download>`. The product repo
-   is private for now; a repo path may appear only as a credit, never as the instructions.
+   is public, but a repo path may appear only as a credit, never as the instructions.
 2. **Diagrams are HTML, CSS and JS.** Use the components below, or write a new one in
    `src/components/diagrams/`. No ASCII art, no image files, no Mermaid.
 3. **Every claim is checkable.** Commands are copy-paste ready, one per `bash` block, no `$`

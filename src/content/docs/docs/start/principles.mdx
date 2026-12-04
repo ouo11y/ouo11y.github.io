@@ -2,6 +2,8 @@
 title: Principles
 description: Six promises ouo11y is built by, and for each one what in the product keeps it. If we break one, it is a bug.
 sidebar: { order: 1 }
+banner:
+  content: 'This page still describes rum-api and the MVP Grafana app, which were removed from ouo11y on 4 December 2026. It is being rewritten for the current stack. <a href="/docs/operate/rum-api/">What replaced them</a>.'
 ---
 
 These six promises decide what we build and what we refuse to build. Each one comes with what in the product keeps it, so you can check us. If ouo11y breaks one, email [hello@ouo11y.com](mailto:hello@ouo11y.com) and we treat it as a bug.
@@ -71,7 +73,7 @@ See [Customize](/docs/operate/customize/) for working snippets.
 - ouo11y reads OpenTelemetry. An app instrumented with the plain OpenTelemetry JS SDK, `rrweb` and `web-vitals` gets the same sessions, traces and replays. The contract is published: [Bring your own OpenTelemetry](/docs/instrument/bring-your-own-otel/).
 - There is no ouo11y backend SDK, on purpose. Any OpenTelemetry SDK in any language joins the browser's traces.
 - Apps that already use the Sentry mobile SDKs can keep them: the collector's Sentry bridge forwards every envelope to Sentry unchanged and translates a copy into OpenTelemetry. See [Sentry bridge](/docs/operate/sentry-bridge/).
-- The quickstart series builds the same shop twice, with our SDK and without it: [Tiny Shop](/docs/quickstarts/1-tiny-shop/) and [Tiny Shop with plain OpenTelemetry](/docs/quickstarts/2-tiny-shop-otel/).
+- [Bring your own OpenTelemetry](/docs/instrument/bring-your-own-otel/) shows a complete browser setup with no ouo11y code in it.
 
 ## 6. `ouo.*` names give way to OpenTelemetry
 
