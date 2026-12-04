@@ -6,7 +6,6 @@ import { listPosts, site } from '../lib/site';
 const [blog, newsletter, announcements] = await Promise.all([
   listPosts('blog'), listPosts('newsletter'), listPosts('announcements'),
 ]);
-const tiny = `${site.repo}/tree/main/examples/quickstarts/tiny-shop-otel`;
 ---
 <Base>
   <header class="hero">
@@ -150,7 +149,7 @@ log events <span class="s">session.start</span> · <span class="s">exception</sp
            <span class="s">navigation</span> · <span class="s">session.end</span>
 replay     rrweb chunks → OTLP logs, scope ouo.replay
 transport  OTLP/HTTP → collector :4318</pre>
-          <p style="margin-top:12px"><a href="/docs/instrument/bring-your-own-otel/">Read the contract →</a> · <a href={tiny}>Tiny Shop example</a></p>
+          <p style="margin-top:12px"><a href="/docs/instrument/bring-your-own-otel/">Read the contract →</a></p>
         </div>
       </div>
     </div>

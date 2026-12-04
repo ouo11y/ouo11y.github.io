@@ -31,9 +31,6 @@ export default defineConfig({
           label: 'Quickstarts',
           items: [
             { label: 'Overview', link: '/docs/quickstarts/' },
-            { label: '1. Tiny Shop', collapsed: true, items: [{ autogenerate: { directory: 'docs/quickstarts/1-tiny-shop' } }] },
-            { label: '2. Without our SDK', collapsed: true, items: [{ autogenerate: { directory: 'docs/quickstarts/2-tiny-shop-otel' } }] },
-            { label: '3. Funnels', collapsed: true, items: [{ autogenerate: { directory: 'docs/quickstarts/3-funnels' } }] },
           ],
         },
         { label: 'Instrument', items: [{ autogenerate: { directory: 'docs/instrument' } }] },
