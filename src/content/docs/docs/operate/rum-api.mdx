@@ -13,7 +13,7 @@ Their jobs moved:
 | stored replay chunks, received on the collector's `:4319` replay port | **Muninn**, the replay store. SDKs send replay as OTLP log records (`ouo.replay.chunk`, scope `ouo.replay`) on the same `/v1/logs` as everything else, and the collector writes them to Muninn. |
 | built sessions, health, funnels, vitals and traces per session from Loki and Tempo | **`ouo-go`**, a Go library with the same definitions, for the backend of your own Grafana app or any service. |
 | played replays on the session page | **`@ouo11y/kit`**, the React replay player, fed from Muninn. |
-| took source maps and dSYM uploads, erased a user or a project | **Muninn** 0.2: a write-only upload route per project, and erasure through `ouo-erase`. |
+| took source maps and dSYM uploads, erased a user or a project | **Muninn** 0.2: a write-only upload route per project (`@ouo11y/sourcemaps` uploads there now), and erasure through `ouo-erase`. |
 | the session page in Grafana | **your own Grafana app**, on `ouo-go` and `@ouo11y/kit`, with the access model you choose. Until you have one, Grafana's Explore shows sessions in Loki and traces in Tempo. |
 
 The libraries are Apache-2.0 and Muninn is AGPL-3.0. The docs are being rewritten for this stack; pages that still describe rum-api say so at the top.

@@ -111,7 +111,7 @@ Sentry ends a mobile session the moment the app goes to the background; the brid
 Run your app's main flow, then:
 
 1. In Sentry, the events, sessions and replays arrive as before.
-2. In the ouo11y app, the session appears with its errors, requests and replay.
+2. In Grafana's Explore, query Loki for the session's `session.id`: its errors and requests come back. Its replay is stored in Muninn, for a replay player such as `@ouo11y/kit`.
 3. In Grafana, **Explore**, Tempo: each request's trace has your backend's server span as a child of the app's `http.client` span, and no backend span points at a missing parent.
 
 ## How Sentry maps to ouo11y
