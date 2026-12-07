@@ -48,7 +48,7 @@ const detail = (m: Mark) => {
       version: r.version,
       when: time(r.at),
       note: r.note,
-      where: r.tagged ? (r.image ?? (p.channel === 'inside-grafana' ? channels['inside-grafana'].label : channels[p.channel].label)) : 'not tagged on its own',
+      where: !r.tagged ? 'not tagged on its own' : p.removed ? 'no longer available' : (r.image ?? (p.channel === 'inside-grafana' ? channels['inside-grafana'].label : channels[p.channel].label)),
       plugin: r.plugin,
     })),
     train: `${trains.indexOf(tr) + 1}. ${tr.title}`,
@@ -90,7 +90,7 @@ const flags = milestones.map((m) => ({ ...m, left: pct(x(Date.parse(m.at))) }));
     <div class="rt-axis">
       <span class="rt-corner"></span>
       <div class="rt-track">
-        {ticks.map((t, i) => <span class:list={['rt-tick', { odd: i % 2 === 1 }]} style={`left:${t.left};width:${t.width}`}>{t.label}{t.month && <small> {t.month}</small>}</span>)}
+        {ticks.map((t, i) => <span class:list={['rt-tick', { odd: i % 2 === 1, minor: i % 7 !== 0 }]} style={`left:${t.left};width:${t.width}`}>{t.label}{t.month && <small> {t.month}</small>}</span>)}
       </div>
     </div>
   </div>
@@ -154,6 +154,7 @@ const flags = milestones.map((m) => ({ ...m, left: pct(x(Date.parse(m.at))) }));
   .rt-v { display: none; position: absolute; left: 50%; bottom: 13px; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; pointer-events: none; }
   .rt-axis .rt-track { height: 22px; }
   .rt-tick { position: absolute; top: 4px; text-align: center; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rt-tick.odd { visibility: hidden; }
   .rt-tick small { font-size: 10px; }
   .rt-detail { margin-top: 10px; min-height: 92px; padding: 12px 16px; border: 1px dashed var(--line); border-radius: 12px; font-size: 14px; color: var(--ink-2); }
   .rt-detail :global(p) { margin: 0; }
@@ -171,7 +172,7 @@ const flags = milestones.map((m) => ({ ...m, left: pct(x(Date.parse(m.at))) }));
   @container (max-width: 480px) {
     .rt-chart { --label: 84px; }
     .rt-labels { font-size: 12px; }
-    .rt-tick.odd { visibility: hidden; }
+    .rt-tick.minor { visibility: hidden; }
     .rt-tick small { display: none; }
     .rt-mk { width: 12px; height: 12px; }
   }

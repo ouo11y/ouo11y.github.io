@@ -7,8 +7,8 @@ sidebar: { order: 3 }
 import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 import Zones from '../../../../components/diagrams/Zones.astro';
 
-<Aside type="caution" title="The chart is sent on request">
-The Helm chart `ouo` 0.2.0 is at `oci://ghcr.io/ouo11y/charts/ouo`, but that package needs a registry login, so we send it on request: email [hello@ouo11y.com](mailto:hello@ouo11y.com). The images it installs are already public on ghcr.io, so the cluster needs no pull secret. The commands below install it from the unpacked chart folder, `./ouo`. Everything on this page was checked by rendering and linting that chart with the values shown.
+<Aside type="caution" title="The chart is no longer available">
+The Helm chart `ouo` 0.2.0 was deleted on 4 December 2026, and the `rum-api` and `grafana` images it installs can [no longer be pulled](/announcements/2026-12-04-kit-0-3-replay-player/#no-longer-available). The commands below are kept for clusters that already run it; they use the unpacked chart folder, `./ouo`. Everything on this page was checked by rendering and linting that chart with the values shown.
 </Aside>
 
 ## What it installs

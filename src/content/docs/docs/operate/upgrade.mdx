@@ -28,11 +28,12 @@ Release tags and published versions are permanent. A broken release is fixed by 
 | Grafana app (plugin) | 0.10 | rum-api ≥ 0.4.0, Grafana ≥ 13.0.0 | plays schema ≤ 2; native symbolicated frames need rum-api ≥ 0.6.0; the Funnels page and source-mapped stacks need rum-api ≥ 0.5.0 |
 | grafana image | 0.6 | rum-api ≥ 0.4.0 | Grafana 13.2.5 with the app 0.10.0; schema 2 replays and native symbolicated frames need rum-api ≥ 0.6.0 |
 | muninn | 0.2 | a Collector with the `file_storage` extension in front (collector ≥ 0.6.0, or a contrib build) | stores any replay format as sent; not in the Compose stack or the Helm chart; no released Grafana app plays from it |
+| `@ouo11y/kit` | 0.3 | Muninn ≥ 0.1.0, React ≥ 18 | breaking: `RrwebPlayer` takes `feed`, `onTime` gets offset and epoch ms ([announcement](/announcements/2026-12-04-kit-0-3-replay-player/)) |
 | `@ouo11y/kit` | 0.2 | Muninn ≥ 0.1.0, React ≥ 18 | also plays `ouo-video/1`; the host page's CSP must allow `media-src blob:` |
 | `@ouo11y/kit` | 0.1 | Muninn ≥ 0.1.0, React ≥ 18 | plays `rrweb/2` from a Muninn manifest in your own frontend |
-| Helm chart | 0.2 | collector ≥ 0.5.0, rum-api ≥ 0.6.0 | Kubernetes ≥ 1.25; sent on request; roll forward only, no rollback to chart 0.1.x once rum-api 0.6.0 has run |
+| Helm chart | 0.2 | collector ≥ 0.5.0, rum-api ≥ 0.6.0 | Kubernetes ≥ 1.25; package deleted on 4 December 2026; roll forward only, no rollback to chart 0.1.x once rum-api 0.6.0 has run |
 
-The newest releases are collector 0.7.0, rum-api 0.6.0, grafana 0.6.0, `@ouo11y/browser` 0.4.1, `@ouo11y/react-native` 0.4.0, muninn 0.2.0 and `@ouo11y/kit` 0.2.0. Both SDK 0.4 lines are breaking upgrades; [their announcement](/announcements/2026-11-15-spec-sdks-muninn-kit/) says what changes and when to stay on 0.3. The [one-file stack](/docs/start/quickstart/) was generated for collector 0.4.0, rum-api 0.5.0 and grafana 0.5.0, and follows `:latest` unless you pin it. The pins below are the last set released and verified together; collector 0.6 and 0.7 have not been through that check yet.
+The newest releases are collector 0.7.0, `@ouo11y/browser` 0.4.1, `@ouo11y/react-native` 0.4.0, muninn 0.2.0 and `@ouo11y/kit` 0.3.0. rum-api, the grafana image and the Helm chart are [no longer available](/announcements/2026-12-04-kit-0-3-replay-player/#no-longer-available). Both SDK 0.4 lines are breaking upgrades; [their announcement](/announcements/2026-11-15-spec-sdks-muninn-kit/) says what changes and when to stay on 0.3. The [one-file stack](/docs/start/quickstart/) was generated for collector 0.4.0, rum-api 0.5.0 and grafana 0.5.0, and follows `:latest` unless you pin it. The pins below are the last set released and verified together; collector 0.6 and 0.7 have not been through that check yet.
 
 ## The order
 
