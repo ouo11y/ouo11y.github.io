@@ -16,6 +16,7 @@ export interface Package {
   what: string;
   channel: Channel;
   docs: string;          // a page on this site
+  removed?: string;      // the day it was withdrawn: kept in the timeline, left out of the current versions
   get: (version: string) => string;   // the copy-paste command or the place it ships
 }
 
@@ -31,24 +32,28 @@ export const packages: Package[] = [
     what: 'Stores replays, serves sessions, funnels and stacks to Grafana.',
     channel: 'ghcr', docs: '/docs/operate/rum-api/',
     get: (v) => `docker pull ghcr.io/ouo11y/rum-api:${v}`,
+    removed: '2026-12-04',
   },
   {
     id: 'grafana', name: 'grafana image', short: 'grafana',
     what: 'Grafana with the ouo11y RUM app inside.',
     channel: 'ghcr', docs: '/docs/operate/compose/',
     get: (v) => `docker pull ghcr.io/ouo11y/grafana:${v}`,
+    removed: '2026-12-04',
   },
   {
     id: 'plugin', name: 'ouo11y RUM app', short: 'Grafana app',
     what: 'The Grafana app plugin `ouo11y-rum-app`: sessions, replay, funnels.',
     channel: 'inside-grafana', docs: '/docs/concepts/sessions/',
     get: (v) => `inside ghcr.io/ouo11y/grafana:${grafanaWithPlugin(v) ?? '…'}`,
+    removed: '2026-12-04',
   },
   {
     id: 'chart', name: 'Helm chart ouo', short: 'Helm chart',
     what: 'Installs the collector, rum-api and Grafana on Kubernetes, with bundled or your own Loki, Tempo and Mimir.',
     channel: 'on-request', docs: '/docs/operate/helm/',
-    get: () => 'email hello@ouo11y.com for the chart',
+    get: () => 'no longer available',
+    removed: '2026-12-04',
   },
   {
     id: 'muninn', name: 'muninn', short: 'muninn',
@@ -70,8 +75,8 @@ export const packages: Package[] = [
   },
   {
     id: 'kit', name: '@ouo11y/kit', short: 'kit',
-    what: 'A React replay player for your own frontend: plays a Muninn manifest with chunks you fetch.',
-    channel: 'npm', docs: '/announcements/2026-11-15-spec-sdks-muninn-kit/',
+    what: 'A React replay player for your own frontend: plays a Muninn manifest with chunks you fetch, and seeks from your own page.',
+    channel: 'npm', docs: '/announcements/2026-12-04-kit-0-3-replay-player/',
     get: (v) => `npm install @ouo11y/kit@${v}`,
   },
 ];
@@ -96,7 +101,7 @@ export interface Release {
   note: string;          // one line, what a user gets
 }
 
-export type TrainId = 'first-tags' | 'ouo11y-images' | 'sdks-npm' | 'data-lifecycle' | 'funnels' | 'replay-tiles' | 'spec-sdks' | 'sentry-mirrors' | 'sentry-replays-muninn';
+export type TrainId = 'first-tags' | 'ouo11y-images' | 'sdks-npm' | 'data-lifecycle' | 'funnels' | 'replay-tiles' | 'spec-sdks' | 'sentry-mirrors' | 'sentry-replays-muninn' | 'kit-player';
 
 export interface Train { id: TrainId; title: string; announcement: string; }
 
@@ -111,6 +116,7 @@ export const trains: Train[] = [
   { id: 'spec-sdks', title: 'SDKs on the client spec, Muninn, the replay kit', announcement: '2026-11-15-spec-sdks-muninn-kit' },
   { id: 'sentry-mirrors', title: 'Collector 0.6: Sentry mirrors and passthrough', announcement: '2026-11-20-collector-0-6-sentry-mirrors' },
   { id: 'sentry-replays-muninn', title: 'Sentry replays into Muninn, video in the kit', announcement: '2026-11-25-sentry-replays-muninn-kit-video' },
+  { id: 'kit-player', title: 'Replay kit 0.3: a seekable player', announcement: '2026-12-04-kit-0-3-replay-player' },
 ];
 
 export const releases: Release[] = [
@@ -226,6 +232,10 @@ export const releases: Release[] = [
     needs: 'rum-api ≥ 0.2.0 (replay_wire: muninn: Muninn ≥ 0.1.0)', note: 'The Sentry bridge can send Sentry replays as Muninn chunks: rrweb/2 for browsers, ouo-video/1 for mobile.' },
   { pkg: 'kit', version: '0.2.0', at: '2026-11-25T15:35:47Z', train: 'sentry-replays-muninn', tagged: true,
     needs: 'Muninn ≥ 0.1.0, React ≥ 18', note: 'Plays ouo-video/1, the mobile video format, as well as rrweb/2.' },
+
+  // 4 December (npm publish time).
+  { pkg: 'kit', version: '0.3.0', at: '2026-12-04T15:14:09Z', train: 'kit-player', tagged: true,
+    needs: 'Muninn ≥ 0.1.0, React ≥ 18', note: 'One control bar, seeking and marks for both players; rrweb starts while it loads; activity from Sentry recordings; a chunk cache. Breaking.' },
 ];
 
 // Announcements that are not releases, shown as flags on the timeline.

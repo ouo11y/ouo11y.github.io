@@ -1,9 +1,9 @@
 ---
-// The newest version of every package, from src/data/releases.ts.
+// The newest version of every package still available, from src/data/releases.ts.
 import { channels, day, latest, packages, train } from '../../data/releases';
 import { fmtDate } from '../../lib/site';
 
-const rows = packages.map((p) => ({ p, r: latest(p.id) }));
+const rows = packages.filter((p) => !p.removed).map((p) => ({ p, r: latest(p.id) }));
 ---
 <div class="cv not-content">
   <div class="cv-grid">
@@ -22,7 +22,7 @@ const rows = packages.map((p) => ({ p, r: latest(p.id) }));
     ))}
   </div>
   <p class="cv-foot">
-    These versions work together. Container images are public on ghcr.io: no account, no login. Start with <a href="/docs/start/quickstart/">the one-file stack</a>. Upgrade order and the full matrix: <a href="/docs/operate/upgrade/">Upgrading</a>.
+    Container images are public on ghcr.io: no account, no login. Each announcement says which versions work together. rum-api, the grafana image and the Helm chart were <a href="/announcements/2026-12-04-kit-0-3-replay-player/#no-longer-available">removed on 4 December 2026</a>.
   </p>
 </div>
 

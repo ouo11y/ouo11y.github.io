@@ -1,0 +1,86 @@
+---
+title: "@ouo11y/kit 0.3: a replay player you can seek from your own page"
+description: "@ouo11y/kit 0.3.0 gives both replay players one control bar, marks on the scrubber and seeking from your own page. rrweb replays start while the rest loads, and the kit can list the clicks, calls and console lines in a Sentry recording. It has breaking changes. Also: rum-api, the grafana image and the Helm chart can no longer be downloaded."
+date: 2026-12-04
+kind: release
+tags: [release, kit, replay, sentry, rum-api, upgrade]
+---
+
+import ReleaseTable from '../../components/announcements/ReleaseTable.astro';
+import Note from '../../components/Note.astro';
+
+`@ouo11y/kit` 0.3.0 came out on 4 December and is the only release this time. The collector, Muninn and both SDKs did not change. On the same day, rum-api and the Grafana app were removed from ouo11y: see [what is no longer available](#no-longer-available).
+
+<ReleaseTable train="kit-player" />
+
+## What is new
+
+### For people who watch replays
+
+- **One control bar.** The `rrweb/2` player and the `ouo-video/1` player now have the same controls: play, 10 seconds back and forward, a scrubber to click or drag, speeds from 1x to 8x, and full screen. The rrweb player can also skip idle time.
+- **Keyboard.** Space or K plays and pauses. The left and right arrows move 5 seconds, or 30 with Shift. J and L move 10.
+- **A faster start.** An `rrweb/2` replay starts at the first full page snapshot and loads the rest while it plays.
+- **It fits.** Both players scale the recording to the box you give them, so the page around it does not scroll.
+
+### For developers who embed the player
+
+- **Seek from your page.** A ref on `ReplayPlayer` has `seek(epochMs)`, so a click on an error in your own list can move the replay to that moment.
+- **Marks.** Pass `marks` to show errors, taps and page views on the scrubber.
+- **Activity from a Sentry recording.** Sentry's browser SDK stores breadcrumbs and network calls inside its `rrweb/2` recordings. `recordedActivity` turns them into three lists: steps, calls and console lines. `activityMarks` turns those into scrubber marks. Captured bodies and headers are not read.
+- **A chunk cache.** `chunkCache` keeps replay chunks in memory, up to 64 MiB by default, so going back to a replay does not fetch it again.
+- **Theming.** Colours are CSS custom properties such as `--ouo-player-accent` and `--ouo-player-bg`.
+
+```tsx
+import { useRef } from 'react';
+import { ReplayPlayer, type ChunkFetcher, type Manifest, type SeekHandle } from '@ouo11y/kit';
+
+export function Replay(props: { manifest: Manifest; fetchChunk: ChunkFetcher; errorAt: number }) {
+  const player = useRef<SeekHandle>(null);
+  return (
+    <>
+      <button onClick={() => player.current?.seek(props.errorAt)}>Go to the error</button>
+      <div style={{ height: 600 }}>
+        <ReplayPlayer
+          ref={player}
+          manifest={props.manifest}
+          fetchChunk={props.fetchChunk}
+          marks={[{ time: props.errorAt, kind: 'error' }]}
+        />
+      </div>
+    </>
+  );
+}
+```
+
+`errorAt` is in epoch milliseconds. `fetchChunk` is your own function: it returns one chunk's decompressed bytes from your backend.
+
+## Get it
+
+```bash
+npm install @ouo11y/kit@0.3.0
+```
+
+## Upgrade
+
+0.3.0 has breaking changes from 0.2:
+
+- **`RrwebPlayer` takes `feed`, not `events`.** If you hold a whole recording, pass `feed={RrwebFeed.of(events)}`. If you use only `ReplayPlayer`, this does not affect you.
+- **`onTime` gets two arguments:** the offset from the start of the recording, and the same moment in epoch time, both in milliseconds.
+- **`rrweb-player` is replaced by `@rrweb/replay`.** The release notes say your bundler must handle its `style.css`. The published 0.3.0 package does not import that file, and its README says the kit adds the styles itself.
+
+Give the player's parent a height, because the player now fills it. As in 0.2, a page that plays `ouo-video/1` must allow `media-src blob:` in its Content Security Policy.
+
+## No longer available
+
+rum-api and the ouo11y RUM app for Grafana were removed from ouo11y on 4 December. Their last versions are rum-api 0.6.0, and grafana image 0.6.0 with the app 0.10.0.
+
+- **Images.** `ghcr.io/ouo11y/rum-api` and `ghcr.io/ouo11y/grafana` can no longer be pulled without a login. A stack that already has the images keeps them, but a new install of the [one-file stack](/docs/start/quickstart/) fails at the pull.
+- **Helm chart.** The `ouo` 0.2.0 package was deleted.
+- **Replays.** Muninn now stores replays and `@ouo11y/kit` plays them. Replays stored by rum-api are not moved to Muninn. They stay in rum-api's volume until you remove it.
+- **SDKs older than 0.4.** They send replays to port 4319, which the current stack no longer receives. Upgrade to `@ouo11y/browser` 0.4 or `@ouo11y/react-native` 0.4 to keep replay. Both are [breaking upgrades](/announcements/2026-11-15-spec-sdks-muninn-kit/).
+
+Many docs pages still describe rum-api and the Grafana app.
+
+<Note title="Which versions work together">
+`@ouo11y/kit` 0.3 plays a manifest from Muninn 0.1.0 or newer and needs React 18 or newer. It plays `rrweb/2` and `ouo-video/1`; `ouo-frames/3` and `ouo-wireframe/1` are stored but not playable. Both SDK 0.4 lines need collector 0.2.0 or newer. To store replays in Muninn, the collector must be 0.6.0 or newer, or 0.7.0 for Sentry replays, and must route scope `ouo.replay` to Muninn.
+</Note>

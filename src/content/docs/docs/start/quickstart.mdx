@@ -32,7 +32,7 @@ One file holds the whole stack: every service and every config, inline. You down
 ## Before you start
 
 - **Docker with Compose 2.24 or later.** The file uses inline `configs.content`, which older Compose versions reject. Check with `docker compose version`.
-- **About 1.5 GB of free disk** for the images. `ghcr.io/ouo11y/collector`, `rum-api` and `grafana` are public: no account and no `docker login`.
+- **About 1.5 GB of free disk** for the images. The stack needs the `rum-api` and `grafana` images, which are [no longer available](/announcements/2026-12-04-kit-0-3-replay-player/#no-longer-available): a new install fails at the pull.
 
 ## Start it
 
