@@ -1,0 +1,258 @@
+---
+title: "The o11y radar #5, week of 30 November 2026: Python logs are stable, OpenTelemetry Go 1.48.0 fixes three security issues, browser-sdk 0.10.0 adds resource detectors"
+description: OpenTelemetry Python 1.46 makes the logs signal stable and drops the old LoggingHandler, OpenTelemetry Go 1.48.0 fixes three advisories and retires the OpenTracing and OpenCensus bridges, Go contrib renames span names and attributes, and the browser packages ship two breaking releases in three days.
+date: 2026-12-08
+issue: 5
+tags: [opentelemetry, python, go, browser, vendors, newsletter]
+inThisIssue:
+  - text: "Python logs are stable in 1.46: move off `opentelemetry._logs`, and install 1.46.1"
+    href: "#python-logs-stable"
+  - text: "Go 1.48.0 fixes three advisories; one lets a bad `User-Agent` drop whole batches of spans"
+    href: "#go-1-48"
+  - text: "Go contrib 1.48.0 renames HTTP client spans and several attributes: check your dashboards"
+    href: "#go-contrib-1-48"
+  - text: "OTLP 1.12.0 adds span type to the protocol and makes HTTP 408 retryable"
+    href: "#proto-1-12"
+  - text: "browser-instrumentation 0.13.0 and browser-sdk 0.10.0: exception messages change, resource detectors arrive"
+    href: "#browser-sdk-0-10"
+  - text: "Datadog bundles its OpenTelemetry components as DDOT; Grafana Cloud Session Replay is generally available"
+    href: "#vendors-week"
+---
+import Item from '../../components/newsletter/Item.astro';
+import ReleaseRadar from '../../components/newsletter/ReleaseRadar.astro';
+import StabilityMoves from '../../components/newsletter/StabilityMoves.astro';
+
+This issue covers 30 November to 6 December. Python and Go users have the most to do: one has a
+newly stable logs signal to move to, the other has security fixes to install.
+
+## OpenTelemetry
+
+<StabilityMoves
+  caption="What changed maturity from 30 November to 6 December. Click a name for the source."
+  moves={[
+    { what: 'Python logs API, SDK and OTLP log exporters', from: 'development', to: 'stable', date: '2026-12-04', href: 'https://github.com/open-telemetry/opentelemetry-python/releases/tag/v1.46.0', note: 'Python 1.46.0' },
+    { what: 'Go `stdoutlog` exporter', from: 'development', to: 'stable', date: '2026-12-03', href: 'https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.48.0', note: 'was experimental (v0.23.0); the output format may still change' },
+    { what: 'Go OpenTracing and OpenCensus bridges', from: 'stable', to: 'deprecated', date: '2026-12-03', href: 'https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.48.0', note: '1.48.0 is their last planned release' },
+    { what: '`browser.*` conventions in the core registry', from: 'development', to: 'deprecated', date: '2026-12-02', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4337', note: 'moved to the client-side registry; same names' },
+    { what: 'Java contrib JMX Gatherer (`jmx-metrics`)', from: 'deprecated', to: 'removed', date: '2026-12-01', href: 'https://github.com/open-telemetry/opentelemetry-java-contrib/releases/tag/v1.63.0', note: 'use the JMX Scraper' },
+  ]}
+/>
+
+<Item id="python-logs-stable" title="Python logs are stable in OpenTelemetry Python 1.46" label="stable" date="2026-12-04"
+  why="Python was running logs through modules with an underscore in their name, a sign that they could change at any time. Traces, metrics and logs are now all marked stable in the project's README, so logging code you write against the new modules is covered by its stability guarantees."
+  todo="Install 1.46.1 and contrib 0.67b1, not 1.46.0: the patch lets `get_logger` take positional arguments again. Change imports from `opentelemetry._logs` and `opentelemetry.sdk._logs` to `opentelemetry.logs` and `opentelemetry.sdk.logs`. If you used the SDK's `LoggingHandler` or `OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED`, install `opentelemetry-instrumentation-logging` first. Custom log processors and exporters must accept `timeout_millis` in `shutdown()`. Check metrics with many label values against the new limit of 2000."
+  sources={[
+    { label: 'Python v1.46.0', href: 'https://github.com/open-telemetry/opentelemetry-python/releases/tag/v1.46.0' },
+    { label: 'Python v1.46.1', href: 'https://github.com/open-telemetry/opentelemetry-python/releases/tag/v1.46.1' },
+    { label: 'Python contrib v0.67b0', href: 'https://github.com/open-telemetry/opentelemetry-python-contrib/releases/tag/v0.67b0' },
+  ]}
+  deeper={[{ label: 'End-to-end observability, part 1: one click, three signals', href: '/blog/e2e-observability-1-one-click-three-signals/' }]}>
+
+Versions 1.46.0 and 1.46.1 came out on 4 December. The logs API, SDK and OTLP log exporters move to
+public modules, and the old underscore modules stay as deprecated aliases. The SDK's
+`LoggingHandler` and several old aliases are gone, and some logs arguments are now keyword-only.
+The metrics SDK enforces a cardinality limit, 2000 by default, and puts the rest in a series marked
+`otel.metric.overflow`. Python 3.15 is supported.
+
+</Item>
+
+<Item id="go-1-48" title="OpenTelemetry Go 1.48.0 fixes three security advisories in the OTLP exporters" label="security" date="2026-12-03"
+  why="One of the three can be triggered from outside: in the reported setup, a request with invalid UTF-8 in its `User-Agent` header made the exporter drop the whole batch its span was in, including other users' spans. All three are rated medium."
+  todo="Upgrade to 1.48.0 (log exporters 0.24.0). If `OTEL_EXPORTER_OTLP_HEADERS` was ever malformed in production, look for tokens in your application logs and rotate them. Check any service that sets both an `https://` endpoint and `OTEL_EXPORTER_OTLP_INSECURE=true`: traces and metrics now use TLS. If you import `go.opentelemetry.io/otel/log/global`, run `go mod tidy` and plan to move to the functions in `go.opentelemetry.io/otel`."
+  sources={[
+    { label: 'Go v1.48.0', href: 'https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.48.0' },
+    { label: 'GHSA-49pp-h3pg-v763: invalid UTF-8 drops batches', href: 'https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-49pp-h3pg-v763' },
+    { label: 'GHSA-g3pw-h497-xqr9: credentials in logs', href: 'https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-g3pw-h497-xqr9' },
+    { label: 'GHSA-fjhj-hvgg-j937: retry budget bypass', href: 'https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-fjhj-hvgg-j937' },
+  ]}>
+
+Released 3 December. The other two advisories: a malformed OTLP header setting could print
+credentials to the application's logs, and an extreme `Retry-After` value from the receiving server
+could block exports far past the retry limit. The release also fixes exporters that sent plain text
+to an `https://` endpoint when the insecure variable was set, which the project marks as a breaking
+change. The OpenTracing and OpenCensus bridges are deprecated, and this is their last planned release.
+
+</Item>
+
+<Item id="go-contrib-1-48" title="Go contrib 1.48.0 changes span names, attributes and default metrics" label="breaking" date="2026-12-05"
+  why="Your code will most likely still compile; it is dashboards and alerts that filter on the old names that go quiet."
+  todo="Before you upgrade, search your dashboards and alerts for: `HTTP GET` style client span names (now `GET`), `rpc.response.status_code` (now `rpc.status_code`), `messaging.system` with `aws_sqs` or `aws_sns` (now `messaging.system.name` with `aws.sqs` or `aws.sns`), `faas.invocation_id` (now `faas.invocation.id`) and host memory state `free` (now `available`). To keep the HTTP body size metrics, list them in `OTEL_GO_X_HTTP_METRICS_OPTIN`."
+  sources={[{ label: 'Go contrib v1.48.0', href: 'https://github.com/open-telemetry/opentelemetry-go-contrib/releases/tag/v1.48.0' }]}>
+
+Released 5 December, it moves the instrumentations to semantic conventions v1.45.0. In `otelhttp`,
+body size metrics and `url.scheme` on client metrics become opt-in, and `server.address` on metrics
+comes from the configured server name, so a client cannot create new series by changing its `Host`
+header. The release also adds resource detectors for many more clouds.
+
+</Item>
+
+<Item id="proto-1-12" title="OTLP 1.12.0: span type in the protocol, HTTP 408 is retryable" label="release" date="2026-12-04"
+  why="Span type came into the specification two weeks ago; now there is a field to send it in. The retry change matters to anyone who runs a proxy in front of OTLP."
+  todo="Nothing yet; watch your SDK and backend for span type support. If a proxy of yours answers slow OTLP uploads with 408, expect clients that follow the new text to retry them."
+  sources={[
+    { label: 'opentelemetry-proto v1.12.0', href: 'https://github.com/open-telemetry/opentelemetry-proto/releases/tag/v1.12.0' },
+    { label: 'proto PR #891: 408 is retryable', href: 'https://github.com/open-telemetry/opentelemetry-proto/pull/891' },
+    { label: 'configuration PR #801: resource attribute filter', href: 'https://github.com/open-telemetry/opentelemetry-configuration/pull/801' },
+  ]}
+  deeper={[{ label: 'Declarative configuration, hands-on', href: '/blog/declarative-configuration-hands-on/' }]}>
+
+Released 4 December. Python 1.46.0 already has experimental support for setting a span type. In
+declarative configuration, a change merged on 2 December and not yet released replaces the
+experimental `attributes` filter under `resource.detection/development` with
+`resource.attribute_filter`. The new one filters every resource attribute, not only detected ones.
+
+</Item>
+
+## Release radar
+
+<ReleaseRadar
+  from="2026-11-29"
+  to="2026-12-07"
+  caption="Dates are GitHub release dates (UTC). Outlined dots are majors, stable promotions, security fixes or breaking changes."
+  releases={[
+    { area: 'Kubernetes', project: 'helm: opentelemetry-collector', version: '0.184.0', date: '2026-11-30', change: 'Moves to Collector 0.166.0, whose [breaking changes were in issue #4](/newsletter/2026-12-01/#collector-0-166).', href: 'https://github.com/open-telemetry/opentelemetry-helm-charts/releases/tag/opentelemetry-collector-0.184.0' },
+    { area: 'Java', project: 'opentelemetry-java-contrib', version: 'v1.63.0', date: '2026-12-01', kind: 'breaking', change: 'The JMX Gatherer is removed; move to the JMX Scraper.', href: 'https://github.com/open-telemetry/opentelemetry-java-contrib/releases/tag/v1.63.0' },
+    { area: 'Python', project: 'opentelemetry-python-contrib', version: 'v0.66b3', date: '2026-12-01', change: 'WSGI, ASGI and Lambda redact sensitive query strings, AWS signatures included. For those not ready for 0.67b1.', href: 'https://github.com/open-telemetry/opentelemetry-python-contrib/releases/tag/v0.66b3' },
+    { area: 'JavaScript', project: 'opentelemetry-js', version: 'v3.1.2', date: '2026-12-02', change: 'No more warnings for undefined resource attributes; faster span and log paths.', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.2' },
+    { area: 'JavaScript', project: 'opentelemetry-js experimental', version: 'v0.302.0', date: '2026-12-02', kind: 'breaking', change: '`@opentelemetry/configuration` is renamed `@opentelemetry/sdk-config`; HTTP instrumentation reads declarative config.', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental%2Fv0.302.0' },
+    { area: 'Browser', project: 'browser-instrumentation', version: 'v0.13.0', date: '2026-12-02', kind: 'breaking', change: 'Thrown values that are not errors get a message. See [below](#browser-sdk-0-10).', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.13.0' },
+    { area: '.NET', project: 'opentelemetry-dotnet', version: 'core-1.22.0-rc.1', date: '2026-12-02', kind: 'breaking', change: 'Release candidate: baggage set in an awaited method no longer reaches its caller; the simple OTLP export processor moves off the calling thread.', href: 'https://github.com/open-telemetry/opentelemetry-dotnet/releases/tag/core-1.22.0-rc.1' },
+    { area: 'Go', project: 'opentelemetry-go', version: 'v1.48.0', date: '2026-12-03', kind: 'security', change: 'Three advisories fixed. See [above](#go-1-48).', href: 'https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.48.0' },
+    { area: 'Kubernetes', project: 'opentelemetry-operator', version: 'v0.165.0', date: '2026-12-03', change: 'Fixes wrong Service port names and Nginx and Apache mounts moved by mistake.', href: 'https://github.com/open-telemetry/opentelemetry-operator/releases/tag/v0.165.0' },
+    { area: 'Python', project: 'opentelemetry-python', version: 'v1.46.0', date: '2026-12-04', kind: 'stable', change: 'Logs are stable; install 1.46.1 instead. See [above](#python-logs-stable).', href: 'https://github.com/open-telemetry/opentelemetry-python/releases/tag/v1.46.0' },
+    { area: 'Spec', project: 'opentelemetry-proto', version: 'v1.12.0', date: '2026-12-04', change: 'Span type in OTLP. See [above](#proto-1-12).', href: 'https://github.com/open-telemetry/opentelemetry-proto/releases/tag/v1.12.0' },
+    { area: 'Browser', project: 'browser-sdk', version: 'v0.10.0', date: '2026-12-04', kind: 'breaking', change: 'Resource detectors. See [below](#browser-sdk-0-10).', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.10.0' },
+    { area: 'Go', project: 'opentelemetry-go-contrib', version: 'v1.48.0', date: '2026-12-05', kind: 'breaking', change: 'Renamed spans and attributes. See [above](#go-contrib-1-48).', href: 'https://github.com/open-telemetry/opentelemetry-go-contrib/releases/tag/v1.48.0' },
+  ]}
+/>
+
+No releases in the window from the Collector, the specification, semantic conventions, the Java SDK
+or agent, Android or Swift.
+
+## Client-side and RUM
+
+<Item id="browser-sdk-0-10" title="Browser packages: exception messages change, resource detectors arrive" label="breaking" date="2026-12-04"
+  why="Error grouping often keys on the exception message, so browser-instrumentation 0.13.0 can split or merge groups. Resource detectors are the supported way to add browser details to every span and log."
+  todo="After upgrading, look at errors where your code throws strings, numbers or plain objects; a plain object now reports `[object Object]`, so build a better message in `applyCustomAttributes`. For browser-sdk 0.10.0, stop passing `resource` together with `serviceName`, `serviceVersion` or `resourceAttributes` to `startTracesSdk` or `startLogsSdk`."
+  sources={[
+    { label: 'browser-instrumentation 0.13.0', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.13.0' },
+    { label: 'browser-sdk 0.10.0', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.10.0' },
+    { label: 'client-side semconv PR #62: browser', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/pull/62' },
+    { label: 'client-side semconv PR #51: device', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/pull/51' },
+  ]}
+  deeper={[{ label: 'Browser SIG, 3 December 2026 (part 8)', href: '/blog/otel-browser-sig-2026-12-03/' }]}>
+
+On 2 December, browser-instrumentation 0.13.0 also let page loads join the server's trace from a
+meta tag, added an option to put INP attribution on web vitals events as attributes, and fixed
+clicks on SVG icons that were not recorded. On 4 December, browser-sdk 0.10.0 added a
+`resourceDetectors` option; none run by default. The `browser` and `device` conventions now live in
+the client-side registry, with the same names.
+
+</Item>
+
+## Vendors
+
+Only what each company announced itself, in our words. Nothing here is an endorsement.
+
+<Item id="vendors-week" title="Datadog, Grafana, Elastic, Sentry and Dash0" label="vendor" date="2026-12-03"
+  why="Three of these are about running OpenTelemetry collectors or data in a vendor's product, and Dash0's is a warning any Node.js team can use: moving to the stable HTTP conventions turns milliseconds into seconds."
+  todo="Nothing to do unless you use these products. On Sentry's Python SDK, read the migration notes before taking 3.0. On Dash0 with Node.js, adjust latency thresholds before January."
+  sources={[
+    { label: 'Datadog: DDOT', href: 'https://www.datadoghq.com/blog/datadog-opentelemetry/' },
+    { label: 'Datadog: OpenTelemetry and Datadog names in one query', href: 'https://www.datadoghq.com/blog/opentelemetry-semantic-equivalence/' },
+    { label: 'Grafana: Session Replay is generally available', href: 'https://grafana.com/whats-new/2026-12-01-session-replay-is-now-generally-available/' },
+    { label: 'Elastic: OpenTelemetry collectors in Fleet', href: 'https://www.elastic.co/observability-labs/blog/opentelemetry-collector-monitoring-fleet-opamp' },
+    { label: 'Sentry: Python SDK 3.0', href: 'https://blog.sentry.io/python-sdk-3/' },
+    { label: 'Dash0: Node.js and stable conventions', href: 'https://dash0.com/blog/nodejs-telemetry-moves-to-stable-opentelemetry-semantic-conventions' },
+  ]}>
+
+- **Datadog** (30 November and 1 December): Datadog OpenTelemetry (DDOT), a Collector, SDKs and a full-host profiler meant to replace their upstream counterparts one at a time. The Collector is generally available on Kubernetes, the SDKs are in preview and the profiler is in limited availability. Separately, queries can now match equivalent OpenTelemetry and Datadog metric names without renaming stored data.
+- **Grafana** (1 December): Session Replay in Grafana Cloud Frontend Observability is generally available. It is a cloud feature with no self-managed release.
+- **Elastic** (3 December): any Collector with the upstream `opamp` extension can report its health and configuration to Fleet. It is a technical preview from Elastic Stack 9.4, without remote configuration.
+- **Sentry** (3 December): Python SDK 3.0 removes transactions in favour of spans sent as they finish, and replaces `send_default_pii` with a setting per kind of data.
+- **Dash0** (1 December): in January its Kubernetes operator moves Node.js to the stable HTTP and database conventions. HTTP durations change from milliseconds to seconds.
+
+</Item>
+
+## Community and events
+
+<Item id="events-dates" title="Dates ahead: KubeCon EU schedule, GrafanaCON in April" label="event" date="2026-12-03"
+  why="Two dates for the 2027 calendar, and one page to check this week."
+  sources={[
+    { label: 'KubeCon + CloudNativeCon Europe 2027 dates', href: 'https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/cfp/' },
+    { label: 'GrafanaCON 2027', href: 'https://grafana.com/blog/save-the-date-grafanacon-2027-is-coming-to-new-york-city-in-april-/' },
+    { label: 'FOSDEM 2027 key dates', href: 'https://fosdem.org/2027/calendar/' },
+  ]}>
+
+KubeCon + CloudNativeCon Europe announces its schedule on 9 December; the event is on 15 to 18 March
+2027 in Barcelona. Grafana Labs set GrafanaCON for 27 to 29 April 2027 in New York City, with
+registration opening early in the year. FOSDEM is on 30 and 31 January in Brussels; its developer
+rooms were due to publish their schedules on 7 December.
+
+</Item>
+
+## Reading list
+
+Posts from the window that taught us something, summarised in our words.
+
+<Item id="read-stclab" title="Scaling OpenTelemetry and measuring eBPF overhead" label="read" date="2026-12-02"
+  why="Real measurements, including the unflattering ones, of two things most teams assume: that span metrics are right and that eBPF is nearly free."
+  sources={[{ label: 'Grace Park, Ihyeok Song and Eunseo Park, CNCF blog', href: 'https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/' }]}
+  deeper={[{ label: 'The math of sampling', href: '/blog/math-sampling/' }]}>
+
+Several gateway Collectors wrote the same counters without a label to tell them apart, so the
+service graph showed 6,801 requests a second where the application counted 26.2; span metrics were
+also built after tail sampling. In a test near 2,400 requests a second, OpenTelemetry's eBPF
+instrumentation added 25% CPU time per request, about two thirds of it from reading trace headers.
+
+</Item>
+
+<Item id="read-data-loss" title="Find and fix hidden data loss in your OpenTelemetry Collector" label="read" date="2026-11-30"
+  why="A Collector can refuse data while its export errors sit at zero. The walkthrough uses New Relic's product, but the cause and the signal to watch are the same on any Collector."
+  sources={[{ label: 'Erik Lucus, New Relic blog', href: 'https://newrelic.com/blog/apm/find-and-fix-hidden-data-loss-in-your-opentelemetry-collector' }]}
+  deeper={[{ label: 'Kubernetes observability without a vendor, part 2: the collectors', href: '/blog/k8s-without-a-vendor-2-collectors/' }]}>
+
+Raising the tail sampling wait from 10 to 90 seconds made a gateway hold more spans than its memory
+limiter allows, so it refused new ones while every export number looked healthy. Memory grows with
+spans per second times the wait, and refused spans at the receiver are the number to alert on.
+
+</Item>
+
+<Item id="read-java" title="Four ways to run OpenTelemetry in Java without changing code" label="read" date="2026-12-04"
+  why="A short decision guide, with the versions it was tested on."
+  sources={[{ label: 'Jack Shirazi, Elastic Observability Labs', href: 'https://www.elastic.co/observability-labs/blog/opentelemetry-java-auto-instrumentation' }]}>
+
+The choice comes down to what you may change: the startup command, the host (the Injector), the pod
+(the Operator) or nothing at all (eBPF). It says plainly that the Injector is young, and that eBPF
+trades framework detail for not touching the process.
+
+</Item>
+
+<Item id="read-ebpf-profiles" title="Bringing application context to full-host eBPF profiling" label="read" date="2026-12-01"
+  why="Explains how a profiler outside your process can learn which request a hot function was serving."
+  sources={[{ label: 'Ivo Anjo and Scott Gerring, Datadog engineering blog', href: 'https://www.datadoghq.com/blog/engineering/ebpf-profiling-application-context/' }]}>
+
+Walks through two accepted OpenTelemetry proposals that let a process share its service name, and a
+thread its current trace and span, with an external profiler. Most of it is about why the two need
+different mechanisms.
+
+</Item>
+
+## From ouo11y
+
+<Item id="ours" title="Our week" label="ours" date="2026-12-04"
+  why="We write the hands-on version of what this newsletter reports."
+  sources={[
+    { label: 'Browser SIG, 3 December 2026', href: '/blog/otel-browser-sig-2026-12-03/' },
+    { label: '@ouo11y/kit 0.3: a replay player you can seek from your own page', href: '/announcements/2026-12-04-kit-0-3-replay-player/' },
+  ]}>
+
+Part 8 of [OpenTelemetry in the browser](/blog/series/opentelemetry-in-the-browser/) covered the
+first Browser SIG call in two weeks. On 4 December we released `@ouo11y/kit` 0.3.0, with one control
+bar for both replay players; rum-api, the grafana image and the Helm chart can no longer be
+downloaded.
+
+</Item>
+
+Seen something we should cover next week, or a mistake? Write to
+[news@ouo11y.com](mailto:news@ouo11y.com).
