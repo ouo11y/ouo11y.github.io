@@ -1,0 +1,175 @@
+---
+title: "Browser SIG, 10 December 2026: browser-sdk 0.11.0 takes one export URL per signal, and soft navigations get their own question"
+description: "The Browser SIG met on 10 December. browser-sdk 0.10.0 (resource detectors) reached npm on 4 December and 0.11.0 on 10 December, with a breaking change to how export URLs are set. The meeting also opened the question of how to model soft navigations, and the client-side conventions released v0.2.0-dev with session, app, device and browser."
+date: 2026-12-11
+tags: [opentelemetry, browser, community]
+series: "OpenTelemetry in the browser"
+part: 9
+---
+import Note from '../../components/Note.astro';
+import BrowserHistory from '../../components/diagrams/BrowserHistory.astro';
+import Flow from '../../components/diagrams/Flow.astro';
+
+[Part 8](/blog/otel-browser-sig-2026-12-03/) covered up to 4 December. This part covers **4 to 11 December 2026**, and the meeting of **10 December**. Two SDK releases reached npm in that week. The second one changes how you tell the SDK where to send data, with no deprecation period, so most readers need to change a line of setup code when they upgrade.
+
+<Note title="Sources for this post">
+The SIG's public [meeting notes](https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ) (read on 11 December 2026), merged and open PRs, issues and releases in [opentelemetry-browser](https://github.com/open-telemetry/opentelemetry-browser), [opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js), [opentelemetry-js-contrib](https://github.com/open-telemetry/opentelemetry-js-contrib), [opentelemetry-demo](https://github.com/open-telemetry/opentelemetry-demo), [semantic-conventions](https://github.com/open-telemetry/semantic-conventions) and [semantic-conventions-client-side](https://github.com/open-telemetry/semantic-conventions-client-side), and the npm registry. No recordings, Slack or YouTube.
+</Note>
+
+<Note type="tip" title="The short answer, 11 December 2026">
+Use `@opentelemetry/browser-sdk@0.11.0` and `@opentelemetry/browser-instrumentation@0.14.0` with `@opentelemetry/api@1.10.0`. Before you upgrade, give each signal its own export URL, or switch `quickStartBrowserSdk` from `exportUrl` to `exportBaseUrl` ([below](#browser-sdk-0110-one-export-url-per-signal)). In return, a fresh install no longer pulls two copies of OTel JS core.
+</Note>
+
+## The week at a glance
+
+<BrowserHistory
+  caption="4 to 11 December 2026. Every entry links its PR, release or the meeting notes. Untick a track to hide it."
+  tracks={[
+    { id: 'sig', label: 'SIG meeting', tone: 'info' },
+    { id: 'repo', label: 'opentelemetry-browser', tone: 'ok' },
+    { id: 'conv', label: 'Conventions', tone: 'accent' },
+    { id: 'js', label: 'OTel JS and contrib', tone: 'warn' },
+  ]}
+  items={[
+    { date: '2026-12-04', track: 'repo', title: 'browser-sdk 0.10.0 (resource detectors) and browser-instrumentation 0.13.1 on npm', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.10.0' },
+    { date: '2026-12-07', track: 'repo', title: 'Exporters move to OTel JS experimental 0.302.0 (#592)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/592' },
+    { date: '2026-12-07', track: 'conv', title: 'Client-side registry takes session and app (#48)', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/pull/48' },
+    { date: '2026-12-08', track: 'conv', title: 'Client-side v0.2.0-dev released', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/releases/tag/v0.2.0-dev' },
+    { date: '2026-12-08', track: 'repo', title: 'Soft navigation question opened (#599)', href: 'https://github.com/open-telemetry/opentelemetry-browser/issues/599' },
+    { date: '2026-12-09', track: 'repo', title: 'Timing events share the document load context (#563)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/563' },
+    { date: '2026-12-10', track: 'sig', title: 'SIG meeting: export loop, export URLs, soft navigations', href: 'https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ' },
+    { date: '2026-12-10', track: 'js', title: 'Contrib web-exception README points to the new errors instrumentation (#3832)', href: 'https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3832' },
+    { date: '2026-12-10', track: 'repo', title: 'Breaking: one export URL per signal, exportBaseUrl (#598)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/598' },
+    { date: '2026-12-10', track: 'repo', title: 'browser-sdk 0.11.0, browser-instrumentation 0.14.0, browser-api 0.4.0 on npm', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.11.0' },
+  ]}
+/>
+
+## The meeting of 10 December
+
+Six people attended; the affiliations listed are Palo Alto Networks, Grafana Labs, Elastic and Microsoft. The [notes](https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ) list ten items, most of them review requests, and record no decisions in writing. What happened afterwards is in the linked PRs and issues.
+
+**The SDK exporting its own requests forever.** [#595](https://github.com/open-telemetry/opentelemetry-browser/pull/595) fixes [#431](https://github.com/open-telemetry/opentelemetry-browser/issues/431), open since September. With `ResourceTimingInstrumentation` on, every export request creates a resource timing entry, which is exported as a log record, which creates another entry, so an idle page never stops exporting. Fetch and XHR already skip the exporters' own requests (part 7), because those requests run with tracing suppressed. Resource timing entries come from a `PerformanceObserver` and carry no context, so the flag cannot reach them. #595 instead has `startBrowserSdk` hand the exporter URLs to the instrumentations, and resource timing skips entries whose URL matches exactly. The question for the meeting was whether filtering by URL is acceptable. The notes record a suggestion from Elastic's David Luna to reuse the way the SDK already stashes context for fetch and XHR; he wrote it up on the PR the next morning. The PR has two approvals and is open.
+
+**Do not modify the configs passed to `startBrowserSdk`**, [#597](https://github.com/open-telemetry/opentelemetry-browser/pull/597). It merged at 19:59 UTC. If logs and traces shared one `exportConfig` object (to reuse `headers`, for example), the SDK wrote the logs URL onto that shared object, and traces then exported to `/v1/logs` too. It is in 0.11.0.
+
+**Per-signal export URLs**, [#598](https://github.com/open-telemetry/opentelemetry-browser/pull/598), implementing the 19 November agreement ([part 6](/blog/otel-browser-sig-2026-11-19/)). The notes asked whether `exportUrl` and the root `exportConfig.url` can go without a deprecation period. The PR merged at 21:29 UTC without one, and shipped about an hour and a quarter later. Its description gives the reason: keeping the old options working would mean keeping the path replacement that #493 is about, and giving them the new meaning would silently change where existing setups send data. Details [below](#browser-sdk-0110-one-export-url-per-signal).
+
+**Soft navigations and `navigationId`**, [issue #599](https://github.com/open-telemetry/opentelemetry-browser/issues/599), from Grafana Labs' Martin Kuba. Chromium now exposes `soft-navigation` performance entries, and with `reportSoftNavs` the web vitals are already reported per soft navigation with a `navigation_id` and `navigation_url`. But no event represents a soft navigation itself. `browser.navigation` cannot be reused: it fires on every URL change, including those that repaint nothing. The issue asks three questions: a new event or not, whether `navigationId` belongs on other events too, and what to do in browsers without the entry type. A comment added after the call summarises what came up there: because performance entries arrive late, the navigation id has to be stamped on each span and log record as it is emitted, which a processor in the SDK could do. It would hold the current id, set from `PerformanceNavigationTiming.navigationId` on load and updated on each `soft-navigation` entry. One known gap: the entry arrives after paint, so a fetch started by the click keeps the previous id. Comments are requested before the 17 December meeting. This is a proposal, not a decision.
+
+<Flow
+  caption="The processor idea in issue #599, as summarised after the 10 December call. A proposal only: nothing is merged."
+  columns={[
+    { label: 'Sources of the id', nodes: [{ title: 'Page load', sub: '<code>PerformanceNavigationTiming.navigationId</code>', tone: 'ok' }, { title: 'Soft navigation', sub: '<code>soft-navigation</code> entry, Chromium only', tone: 'info' }], arrow: 'sets' },
+    { label: 'SDK', nodes: [{ title: 'Current navigation id', sub: 'held by the SDK', tone: 'accent' }], arrow: 'stamped in onStart / onEmit' },
+    { label: 'Every signal', nodes: [{ title: 'Spans and log records', sub: 'attribute name not settled', tone: 'warn' }] },
+  ]}
+/>
+
+**Other review requests.** [#587](https://github.com/open-telemetry/opentelemetry-browser/pull/587) (name spans for unknown HTTP methods `HTTP`, not `_OTHER`, as the HTTP conventions say, and a `knownMethods` option) was listed as ready to merge and is approved but open. The contrib deprecation notice for `@opentelemetry/instrumentation-web-exception`, [contrib #3832](https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3832), merged that day; more [below](#opentelemetry-js-contrib-npm-and-mobile). Code location attributes on exception events ([#551](https://github.com/open-telemetry/opentelemetry-browser/pull/551)) and the five migration-doc PRs for emitted data changes ([#541](https://github.com/open-telemetry/opentelemetry-browser/pull/541) to [#545](https://github.com/open-telemetry/opentelemetry-browser/pull/545)) are still waiting for reviews.
+
+**Review rules.** A proposal to add questions about testing in a real browser or the demo to the PR template, and to require a settled, assigned issue before a PR is opened. The notes record no outcome, and we found no PR for either by 11 December.
+
+## What shipped
+
+Two releases. The first came out a few hours after part 8 was published:
+
+| Date | Package | Version | What changed |
+|---|---|---|---|
+| 4 Dec | [`@opentelemetry/browser-sdk`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.10.0) | 0.10.0 | **Breaking**: resource detectors ([#555](https://github.com/open-telemetry/opentelemetry-browser/pull/555)), described in [part 8](/blog/otel-browser-sig-2026-12-03/#resource-detectors-merged-for-browser-sdk-0100). |
+| 4 Dec | [`@opentelemetry/browser-instrumentation`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.13.1) | 0.13.1 | Long-animation-frame timestamps ([#583](https://github.com/open-telemetry/opentelemetry-browser/pull/583)). |
+| 10 Dec | [`@opentelemetry/browser-sdk`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.11.0) | 0.11.0 | **Breaking**: export URLs ([#598](https://github.com/open-telemetry/opentelemetry-browser/pull/598)). Also [#597](https://github.com/open-telemetry/opentelemetry-browser/pull/597) and [#592](https://github.com/open-telemetry/opentelemetry-browser/pull/592). |
+| 10 Dec | [`@opentelemetry/browser-instrumentation`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.14.0) | 0.14.0 | [#563](https://github.com/open-telemetry/opentelemetry-browser/pull/563), [#588](https://github.com/open-telemetry/opentelemetry-browser/pull/588), [#603](https://github.com/open-telemetry/opentelemetry-browser/pull/603). |
+| 10 Dec | [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-api-v0.4.0) | 0.4.0 | Dependency updates. |
+
+All three still need `@opentelemetry/api` `>=1.10.0 <1.11.0`. The release notes mark browser-instrumentation 0.14.0 and browser-api 0.4.0 as breaking too, because #598 touched their READMEs; in those two packages that commit changed only the README text. Their own code changes are not breaking.
+
+### browser-sdk 0.11.0: one export URL per signal
+
+Before 0.11.0, `startBrowserSdk` took one root `exportConfig.url` (default `http://localhost:4318`) and built each signal's URL by **replacing** its path with `/v1/logs` or `/v1/traces`. A collector behind a path prefix such as `/otlp` could not be reached that way ([#493](https://github.com/open-telemetry/opentelemetry-browser/issues/493)). [#598](https://github.com/open-telemetry/opentelemetry-browser/pull/598) changes it like this:
+
+- **`startBrowserSdk`**: the root `exportConfig.url` and its default are gone. Each signal takes its full URL in its own `exportConfig.url`, used as is. Root `exportConfig.headers` are now merged into each signal's headers, and a signal's own header of the same name (in any case) wins. Before, a signal's `exportConfig` replaced the root one entirely.
+- **A call that relied on the root URL does not start.** It logs an error and returns `invalidConfig: true`. A signal with neither a URL nor `processors` stops the whole SDK the same way, unless `logLevel` is `DEBUG` or louder.
+- **`quickStartBrowserSdk`**: `exportUrl` becomes `exportBaseUrl`, and `v1/logs` and `v1/traces` are **appended** to its path, keeping the prefix and the query, as the [OTLP exporter spec](https://opentelemetry.io/docs/specs/otel/protocol/exporter/#endpoint-urls-for-otlphttp) describes for a base endpoint.
+
+<Flow
+  caption="How browser-sdk builds export URLs, before and after 0.11.0, for a collector at https://collector.example.com/otlp?tenant=a."
+  columns={[
+    { label: 'You pass', nodes: [{ title: '0.10.0: root url', sub: '<code>exportConfig.url</code> or <code>exportUrl</code>', tone: 'warn' }, { title: '0.11.0: exportBaseUrl', sub: '<code>quickStartBrowserSdk</code> only', tone: 'ok' }], arrow: 'path is' },
+    { label: 'Rule', nodes: [{ title: 'Replaced', sub: '<code>/otlp</code> is lost', tone: 'warn' }, { title: 'Appended', sub: 'prefix and query kept', tone: 'ok' }], arrow: 'logs go to' },
+    { label: 'Logs export URL', nodes: [{ title: '…example.com/v1/logs', sub: 'wrong endpoint', tone: 'warn' }, { title: '…example.com/otlp/v1/logs?tenant=a', sub: 'traces: <code>/otlp/v1/traces?tenant=a</code>', tone: 'ok' }] },
+  ]}
+/>
+
+The migration, adapted from the PR:
+
+```js
+// browser-sdk 0.10.0 and earlier
+startBrowserSdk({ serviceName: 'my-app', exportConfig: { url: 'https://collector.example.com', headers } });
+quickStartBrowserSdk({ serviceName: 'my-app', exportUrl: 'https://collector.example.com' });
+
+// browser-sdk 0.11.0
+startBrowserSdk({
+  serviceName: 'my-app',
+  exportConfig: { headers }, // merged into each signal's headers
+  logs: { exportConfig: { url: 'https://collector.example.com/v1/logs' } },
+  traces: { exportConfig: { url: 'https://collector.example.com/v1/traces' } },
+});
+quickStartBrowserSdk({ serviceName: 'my-app', exportBaseUrl: 'https://collector.example.com' });
+```
+
+**What we ran.** On 11 December, in an empty folder with Node 24.15.0 and npm 11.12.1, we installed browser-sdk 0.11.0, browser-instrumentation 0.14.0 and api 1.10.0, and checked two things:
+
+- **Types.** With TypeScript 5.9.3 in strict mode, the 0.11.0 calls above compile, together with `resourceDetectors: [browserDetector]`. The two old calls are type errors: `exportUrl` does not exist on `QuickStartConfig`, and `url` does not exist on the root export config. A TypeScript build tells you where to change things; a plain JavaScript build does not.
+- **In a browser.** We bundled a page with esbuild that calls `quickStartBrowserSdk` with `exportBaseUrl` set to `<origin>/otlp?tenant=a`, creates one span and one log record, and calls `shutdown()`. We served it from a small local server that records every POST and opened it in Chromium 156. The server received one JSON request at `/otlp/v1/logs?tenant=a` and one at `/otlp/v1/traces?tenant=a`. On the same page, `startBrowserSdk` with only a root `exportConfig.url` returned `invalidConfig: true` and logged an error that no export URL or processors were configured for the Logs SDK.
+
+### The rest of 0.14.0, and one fewer copy of core
+
+- **Timing events join the page load trace** ([#563](https://github.com/open-telemetry/opentelemetry-browser/pull/563)): the navigation-timing event, and resource timing entries that start and finish during the page load, now carry the trace and span ID of the document load span, unless a fetch or XHR span already matches. A resource loaded later does not. The author tested it in Chromium, Firefox and WebKit.
+- **Exception attributes stay strings** ([#588](https://github.com/open-telemetry/opentelemetry-browser/pull/588)): when the thrown value has a non-string `name` or `stack`, `exception.type` and `exception.stacktrace` are left out instead of carrying a number.
+- **XHR sent twice** ([#603](https://github.com/open-telemetry/opentelemetry-browser/pull/603)): calling `send()` again on an in-flight `XMLHttpRequest` no longer starts a second span and leaves the first unfinished. The author says it was found in testing, not seen in an app.
+
+**The duplicate core from part 8 is gone.** [#592](https://github.com/open-telemetry/opentelemetry-browser/pull/592) moved browser-sdk to `^3.1.2` of the SDK packages and `^0.302.0` of the OTLP exporters. In our install above, `npm ls --all` shows one copy each of `@opentelemetry/core`, `resources`, `sdk-trace` and `sdk-logs` at 3.1.2, the exporters at 0.302.0, and no errors. If you added the `overrides` block from part 8 to pin 3.1.1, remove it when you upgrade.
+
+## The breaking queue
+
+Three open PRs have `!` in their title, all approved:
+
+- [#578](https://github.com/open-telemetry/opentelemetry-browser/pull/578): `NavigationInstrumentation` uses the Navigation API by default (part 7).
+- [#602](https://github.com/open-telemetry/opentelemetry-browser/pull/602), new: the `applyCustomAttributes` hook of the errors instrumentation types its first argument as a new `ErrorLike | string` instead of `Error | string`, because what it receives may have a non-string `name` or `stack`. Runtime behaviour is unchanged; a hook annotated with `Error` stops compiling.
+- [#604](https://github.com/open-telemetry/opentelemetry-browser/pull/604), new: the fetch instrumentation runs `applyCustomAttributesOnSpan` after it sets the status code, span status and `error.type`, as XHR already does. A fetch hook that sets those on an error response will see its value exported instead of overwritten.
+
+[#495](https://github.com/open-telemetry/opentelemetry-browser/pull/495) was closed, replaced by #598, and [#482](https://github.com/open-telemetry/opentelemetry-browser/pull/482) was closed, replaced by #595. The signed URL redaction [#472](https://github.com/open-telemetry/opentelemetry-browser/pull/472) still has changes requested.
+
+## Conventions: client-side v0.2.0-dev
+
+The move part 8 described is complete on the client-side side. [#48](https://github.com/open-telemetry/semantic-conventions-client-side/pull/48) (`session` and `app`) merged on 7 December, and the registry released [v0.2.0-dev](https://github.com/open-telemetry/semantic-conventions-client-side/releases/tag/v0.2.0-dev) on 8 December with all four namespaces: `session`, `app`, `device` and `browser`, including the `session.start` and `session.end` events and the `browser.web_vital` event. It is still a `-dev` pre-release. Core is still at [v1.45.0](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0), so no core release carries the deprecations yet. Attribute names did not change; part 7's advice holds.
+
+One open PR follows from the soft navigation work: [client-side #73](https://github.com/open-telemetry/semantic-conventions-client-side/pull/73) adds `browser.web_vital.navigation_id` and `browser.web_vital.navigation_url`, and a `soft-navigation` value for `browser.web_vital.navigation_type`, which browser-instrumentation already emits. The comment on #599 notes that if the navigation id goes on every signal, its name should not be tied to web vitals as #73 proposes. Expect the name to move.
+
+## OpenTelemetry JS, contrib, npm and mobile
+
+**OpenTelemetry JS** had no release this week; the latest is still [3.1.2](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.2). Two merged fixes matter to browsers once they ship: [#7425](https://github.com/open-telemetry/opentelemetry-js/pull/7425) stops `recordException` and log records from throwing on a `Symbol` exception, and [#7421](https://github.com/open-telemetry/opentelemetry-js/pull/7421) makes `shutdown` and `forceFlush` wait for every processor before they settle.
+
+**Contrib.** [#3832](https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3832) adds a deprecation notice and migration steps to the `@opentelemetry/instrumentation-web-exception` README, pointing to the errors instrumentation in `@opentelemetry/browser-instrumentation`, and marks `ExceptionInstrumentation` `@deprecated`. It merged after the latest npm version, 0.19.1 (3 December), so npm users do not see it yet. Its author asks in the PR how the final contrib release and `npm deprecate` should be handled.
+
+**npm deprecation flags** are as in part 8: `sdk-trace-web`, `sdk-trace-base` and `api-events` are flagged; `instrumentation-fetch`, `instrumentation-xml-http-request`, `instrumentation-document-load`, `instrumentation-user-interaction`, `instrumentation-long-task`, `instrumentation-web-exception`, `instrumentation-browser-navigation`, `auto-instrumentations-web` and `opentelemetry-browser-detector` are not.
+
+**Mobile.** Nothing new for RUM: OpenTelemetry Swift's latest is still the [3.0.0 pre-release](https://github.com/open-telemetry/opentelemetry-swift/releases/tag/3.0.0) and Android's [1.9.0](https://github.com/open-telemetry/opentelemetry-android/releases/tag/v1.9.0). The demo's `session.id` issue, [opentelemetry-demo #4442](https://github.com/open-telemetry/opentelemetry-demo/issues/4442), is still open with no comments.
+
+## What it means if you instrument a web app today
+
+- **If you call `quickStartBrowserSdk({ exportUrl })`**, rename it to `exportBaseUrl` when you move to 0.11.0. If your URL had a path, check it: before, the path was replaced; now `v1/logs` and `v1/traces` are appended to it.
+- **If you call `startBrowserSdk` with a root `exportConfig.url`, or relied on the `localhost:4318` default**, give `logs` and `traces` each their own full `exportConfig.url`. Without that, 0.11.0 does not start, and the only sign is `invalidConfig: true` and a console error. Check `sdk.invalidConfig` in your startup code.
+- **If you set headers at the root and on a signal**, they are now merged, with the signal's value winning per header. Before, the signal's `exportConfig` replaced the root one.
+- **If you pinned core to 3.1.1 with `overrides`** after part 8, drop the block when you upgrade.
+- **If you use `ResourceTimingInstrumentation` with `startBrowserSdk`**, keep the export URLs in its `ignoreUrls` until [#595](https://github.com/open-telemetry/opentelemetry-browser/pull/595) ships, or your page keeps exporting its own exports.
+- **If you annotate the errors hook with `Error`**, or set the status or `error.type` in a fetch hook, read [#602](https://github.com/open-telemetry/opentelemetry-browser/pull/602) and [#604](https://github.com/open-telemetry/opentelemetry-browser/pull/604) now: both are approved breaking changes.
+- **If you join web vitals to navigations**, follow [#599](https://github.com/open-telemetry/opentelemetry-browser/issues/599). The attribute name and where it appears are not settled.
+
+## What to watch next week
+
+- **The 17 December meeting** and the answers to [#599](https://github.com/open-telemetry/opentelemetry-browser/issues/599) on soft navigations.
+- **[#595](https://github.com/open-telemetry/opentelemetry-browser/pull/595)**: whether the export-loop fix keeps its URL filter or moves to stashed context, as suggested on the PR.
+- **Which release carries #578, #602 and #604**, and whether [#587](https://github.com/open-telemetry/opentelemetry-browser/pull/587) merges.
+- **The final contrib release of `instrumentation-web-exception`** and its `npm deprecate`.
+- **Client-side [#73](https://github.com/open-telemetry/semantic-conventions-client-side/pull/73)** and the first core release with the client-side deprecations.
