@@ -5,7 +5,7 @@ date: 2026-10-29
 tags: [opentelemetry, browser, hands-on]
 series: "OpenTelemetry in the browser"
 part: 1
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 import Note from '../../components/Note.astro';
 import Timeline from '../../components/diagrams/Timeline.astro';
@@ -20,6 +20,10 @@ October 2026 is a confusing month to start. In one week:
 - On 22 October, the Browser SIG released [`@opentelemetry/browser-sdk` 0.6.0](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.6.0) and [`@opentelemetry/browser-instrumentation` 0.9.0](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.9.0) from its own repository. They are built on OTel JS **2.12**, not 3.0.
 
 So the newest browser packages and the newest JS SDK do not fit together yet. We installed both, hit the edges, and wrote down what works today.
+
+<Note title="Updated 11 December 2026">
+New versions: use browser-sdk 0.11.0 and browser-instrumentation 0.14.0, still with `@opentelemetry/api@1.10.0`. browser-sdk 0.11.0 removes the root export URL: give each signal its own `exportConfig.url`, or pass `exportBaseUrl` to `quickStartBrowserSdk`. The setup page below uses per-signal URLs already. See [part 9](/blog/otel-browser-sig-2026-12-10/).
+</Note>
 
 <Note title="Updated 4 December 2026">
 New versions: use browser-sdk 0.9.2 and browser-instrumentation 0.13.0, still with `@opentelemetry/api@1.10.0`. browser-instrumentation 0.13.0 changes the exception message for thrown values that are not `Error` objects. See [part 8](/blog/otel-browser-sig-2026-12-03/).
