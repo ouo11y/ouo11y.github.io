@@ -1,0 +1,287 @@
+---
+title: "The o11y radar #6, week of 7 December 2026: Collector 0.167.0 deprecates the batch processor and makes the transform processor stable, Linux packages are signed"
+description: Collector 0.167.0 marks the batch processor deprecated and turns on exporter-level batching in 14 contrib exporters, the transform processor is stable, OpenTelemetry's Linux packages move to signed repositories, Java 1.69.0 stabilises the declarative configuration API, and browser-sdk 0.11.0 changes how export URLs are set.
+date: 2026-12-15
+issue: 6
+tags: [opentelemetry, collector, java, browser, vendors, newsletter]
+inThisIssue:
+  - text: "Collector 0.167.0: the `batch` processor is deprecated and warns at startup"
+    href: "#collector-0-167"
+  - text: "The transform processor is stable for traces, metrics and logs"
+    href: "#transform-stable"
+  - text: "Contrib 0.167.0 removes the filter processor's old `include`/`exclude` options and changes Prometheus labels"
+    href: "#contrib-0-167"
+  - text: "OpenTelemetry's Linux packages are signed and served from packages.opentelemetry.io"
+    href: "#linux-packages"
+  - text: "Java 1.69.0 stabilises the declarative configuration API and retries HTTP 408"
+    href: "#java-1-69"
+  - text: "browser-sdk 0.11.0: one export URL per signal, with no deprecation period"
+    href: "#browser-sdk-0-11"
+  - text: "Grafana 13.4, New Relic Infrastructure 360, Elastic's alert investigator"
+    href: "#vendors-week"
+---
+import Item from '../../components/newsletter/Item.astro';
+import ReleaseRadar from '../../components/newsletter/ReleaseRadar.astro';
+import StabilityMoves from '../../components/newsletter/StabilityMoves.astro';
+
+This issue covers 7 to 13 December. It is a Collector week: one release pair deprecates the most
+used processor, promotes another to stable and changes several defaults you may be relying on.
+
+## OpenTelemetry
+
+<StabilityMoves
+  caption="What changed maturity from 7 to 13 December. Click a name for the source."
+  moves={[
+    { what: 'Collector `batch` processor (traces, metrics, logs)', from: 'beta', to: 'deprecated', date: '2026-12-09', href: 'https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.167.0', note: 'Collector 0.167.0; use exporter-level batching' },
+    { what: 'Collector `transform` processor (traces, metrics, logs)', from: 'beta', to: 'stable', date: '2026-12-10', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.167.0', note: 'contrib 0.167.0; profiles stay in development' },
+    { what: 'Java declarative configuration API and `ComponentProvider` SPI', from: 'development', to: 'stable', date: '2026-12-11', href: 'https://github.com/open-telemetry/opentelemetry-java/releases/tag/v1.69.0', note: 'Java 1.69.0' },
+    { what: 'Filter processor legacy `include`/`exclude` options', from: 'deprecated', to: 'removed', date: '2026-12-10', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.167.0', note: 'use OTTL conditions' },
+    { what: 'SignalFx exporter traces support', from: 'deprecated', to: 'removed', date: '2026-12-10', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.167.0', note: 'send traces with the OTLP exporter' },
+  ]}
+/>
+
+<Item id="collector-0-167" title="Collector 0.167.0 deprecates the batch processor" label="deprecation" date="2026-12-09"
+  why="The plan was announced in November; this is the release where it reaches your logs. Every Collector that lists `batch` in a pipeline now prints a migration warning at startup, and removal is planned for v0.177.0 in May 2027."
+  todo="Remove `batch` from your pipelines and turn on `sending_queue.batch` in each exporter, as the migration guide shows. Before you upgrade: if a server TLS block sets `ca_file` or `ca_pem` without `client_ca_file`, fix it, because the Collector now refuses to start with it. If a persistent queue was last written by a version older than v0.130.0, drain it first; it will start empty."
+  sources={[
+    { label: 'Collector v0.167.0', href: 'https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.167.0' },
+    { label: 'Issue #12022: deprecate the batch processor', href: 'https://github.com/open-telemetry/opentelemetry-collector/issues/12022' },
+    { label: 'OTel blog: migration guide', href: 'https://opentelemetry.io/blog/2026/collector-batching-migration/' },
+  ]}
+  deeper={[
+    { label: 'The o11y radar #3: the plan, from November', href: '/newsletter/2026-11-24/#batch-deprecated' },
+    { label: 'Kubernetes observability without a vendor, part 2: the collectors', href: '/blog/k8s-without-a-vendor-2-collectors/' },
+  ]}>
+
+Released 9 December. Existing pipelines keep working; the processor is marked deprecated for
+traces, metrics and logs. The same release marks the OTLP receiver's Go module stable, adds a way
+to reload only the receivers and processors that changed (behind feature gates), and adds an
+off-by-default zpages endpoint that returns a zip of diagnostics. The TLS check sits behind a
+feature gate you can turn off for now.
+
+</Item>
+
+<Item id="transform-stable" title="The transform processor is stable for traces, metrics and logs" label="stable" date="2026-12-10"
+  why="OTTL, the language, became v1 in October. Now the processor most people run it in is stable too, so redaction and renaming rules written in `transform` sit on a stable language in a stable component."
+  todo="Nothing to change. If you held back from `transform` because it was beta, that reason is gone. Profiles support is still in development."
+  sources={[
+    { label: 'Collector contrib v0.167.0', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.167.0' },
+    { label: 'Issue #53322: graduate the transform processor', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/issues/53322' },
+  ]}
+  deeper={[
+    { label: 'OTTL v1, hands-on', href: '/blog/ottl-v1-hands-on/' },
+    { label: 'Redaction at the edge with OTTL', href: '/blog/ottl-redaction-at-the-edge/' },
+  ]}>
+
+Contrib 0.167.0, released 10 December, promotes the processor's three main signals from beta to
+stable. Its `set_semconv_span_name()` function also learns semantic conventions 1.44.0 and 1.45.0.
+
+</Item>
+
+<Item id="contrib-0-167" title="Contrib 0.167.0: batching by default in 14 exporters, and several changed defaults" label="breaking" date="2026-12-10"
+  why="None of these stop the Collector from starting, except the removed filter options. The rest change what your data looks like: labels on `target_info`, resource attributes from Prometheus scrapes, and how often cluster metrics arrive."
+  todo="Search your configuration for `include`, `exclude` and `regexp` under the `filter` processor and rewrite them as OTTL conditions. Replace `add_metric_suffixes` in the Prometheus exporter with `translation_strategy`. If you alert on `k8s_cluster` metrics with windows under a minute, set `collection_interval: 10s` or widen the windows. If you send traces through the SignalFx exporter, move them to the OTLP exporter. Check dashboards that join on `target_info` or on `service.namespace` from remote write."
+  sources={[{ label: 'Collector contrib v0.167.0', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.167.0' }]}
+  deeper={[{ label: 'Kubernetes observability without a vendor, part 2: the collectors', href: '/blog/k8s-without-a-vendor-2-collectors/' }]}>
+
+- **Batching:** 14 exporters now batch on their own by default, among them ClickHouse, OpenSearch, Datadog, Azure Monitor, Sentry and syslog.
+- **Filter processor:** the legacy `spans`, `metrics.include`, `metrics.exclude`, `metrics.regexp`, `logs.include` and `logs.exclude` options are gone.
+- **Prometheus exporters:** `service.name`, `service.namespace` and `service.instance.id` now stay as labels on `target_info`.
+- **Prometheus receivers:** `server.address`, `server.port` and `url.scheme` describe the target that was scraped, not a relabelled `instance`. In the remote write receiver, `job` maps to `service.name` without being split on `/`.
+- **Kubernetes:** `k8s_cluster` reports every 60 seconds instead of 10. `kubelet_stats` always computes CPU usage from two `cpu.time` samples.
+- **GCP detector:** second generation Cloud Functions report `gcp_cloud_run`, and `host.type` on GCE is the machine type alone.
+
+Each of the three Prometheus changes has a feature gate that restores the old behaviour for now.
+
+</Item>
+
+<Item id="linux-packages" title="OpenTelemetry's Linux packages are signed and have their own domain" label="new" date="2026-12-08"
+  why="The first packages, in July, told APT and DNF to skip signature checks, which ruled them out for most production hosts. That caveat is gone, and the old repositories no longer exist."
+  todo="If you followed the July instructions, switch now: on Debian and Ubuntu remove `/etc/apt/sources.list.d/opentelemetry.list` and add the new repository; on Fedora and RHEL download the new repository file over the old one. The Collector is not in the `opentelemetry` package yet, so install it separately. On EL 9, run Python applications on a newer interpreter than the default 3.9."
+  sources={[
+    { label: 'OTel blog: Signed OpenTelemetry packages for Linux', href: 'https://opentelemetry.io/blog/2026/packages-opentelemetry-io/' },
+    { label: 'Linux installation guide', href: 'https://opentelemetry.io/docs/platforms/linux/installation/' },
+  ]}>
+
+The Packaging SIG announced it on 8 December. The packages install the injector and the Java, .NET,
+Node.js and Python agents, so services on a host are instrumented after a restart. They are now
+built and signed on the openSUSE Open Build Service and served from `packages.opentelemetry.io`,
+with repositories for Debian, Ubuntu and RPM distributions. Each package releases on its own
+schedule, and older versions stay installable.
+
+</Item>
+
+<Item id="java-1-69" title="Java 1.69.0 stabilises the declarative configuration API" label="stable" date="2026-12-11"
+  why="Library and extension authors can now read declarative configuration, and plug components into it, through interfaces that will not change under them. One return type changes on the way."
+  todo="If your code calls `DeclarativeConfigResult.getSdk()` and uses the result as `ExtendedOpenTelemetrySdk`, adjust it: it now returns `OpenTelemetrySdk`. If a proxy in front of your OTLP endpoint answers 408, expect retries after upgrading."
+  sources={[{ label: 'Java v1.69.0', href: 'https://github.com/open-telemetry/opentelemetry-java/releases/tag/v1.69.0' }]}
+  deeper={[{ label: 'Declarative configuration, hands-on', href: '/blog/declarative-configuration-hands-on/' }]}>
+
+Released 11 December. `DeclarativeConfigProperties`, `DeclarativeConfigException` and the
+`ComponentProvider` SPI are stable. The OTLP exporters retry HTTP 408, which
+[OTLP 1.12.0 made retryable](/newsletter/2026-12-08/#proto-1-12) the week before.
+`otel.traces.exporter=noop` creates spans without exporting them, and `otel.metric.export.timeout`
+is supported. The Java agent had no release in the window.
+
+</Item>
+
+<Item id="spec-notes" title="Specification and conventions: three small merges" label="release" date="2026-12-11"
+  why="None is released yet, and none changes stability. They show where the next versions are going."
+  todo="Nothing yet; watch the next semantic conventions release if you build a distribution or record network flows."
+  sources={[
+    { label: 'spec PR #5500: SDK maintenance during API long-term support', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5500' },
+    { label: 'semconv PR #4122: network.type and network.transport values', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4122' },
+    { label: 'semconv PR #4448: telemetry.distro.name is required', href: 'https://github.com/open-telemetry/semantic-conventions/pull/4448' },
+  ]}>
+
+The specification now says which SDK must keep supporting an older API major version during its
+long-term support, and that an older SDK release line can do it (10 December). Semantic conventions
+gained more well-known values for `network.type` and `network.transport` (7 December), and
+`telemetry.distro.name` becomes required on the `telemetry.distro` entity (11 December).
+
+</Item>
+
+## Release radar
+
+<ReleaseRadar
+  from="2026-12-06"
+  to="2026-12-14"
+  caption="Dates are GitHub release dates (UTC). Outlined dots are majors, stable promotions, security fixes or breaking changes."
+  releases={[
+    { area: 'Browser', project: 'semantic-conventions-client-side', version: 'v0.2.0-dev', date: '2026-12-08', change: 'Adds `session`, `app`, `device` and the rest of `browser`, moved from the core conventions. See [below](#browser-sdk-0-11).', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/releases/tag/v0.2.0-dev' },
+    { area: 'Ruby', project: 'opentelemetry-ruby metrics SDK', version: 'v0.23.0', date: '2026-12-08', kind: 'breaking', change: 'Views take an `attribute_keys` filter; a view registered late now applies to all meters.', href: 'https://github.com/open-telemetry/opentelemetry-ruby/releases/tag/opentelemetry-metrics-sdk%2Fv0.23.0' },
+    { area: 'Collector', project: 'collector', version: 'v0.167.0', date: '2026-12-09', kind: 'breaking', change: 'The `batch` processor is deprecated. See [above](#collector-0-167).', href: 'https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.167.0' },
+    { area: 'Collector', project: 'collector-contrib', version: 'v0.167.0', date: '2026-12-10', kind: 'stable', change: 'The transform processor is stable; several defaults change. See [above](#contrib-0-167).', href: 'https://github.com/open-telemetry/opentelemetry-collector-contrib/releases/tag/v0.167.0' },
+    { area: 'Browser', project: 'browser-sdk', version: 'v0.11.0', date: '2026-12-10', kind: 'breaking', change: 'One export URL per signal. See [below](#browser-sdk-0-11).', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.11.0' },
+    { area: 'Browser', project: 'browser-instrumentation', version: 'v0.15.0', date: '2026-12-11', kind: 'breaking', change: 'The fetch hook runs after the span status is set. See [below](#browser-sdk-0-11).', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.15.0' },
+    { area: 'Java', project: 'opentelemetry-java', version: 'v1.69.0', date: '2026-12-11', kind: 'stable', change: 'Declarative configuration API is stable. See [above](#java-1-69).', href: 'https://github.com/open-telemetry/opentelemetry-java/releases/tag/v1.69.0' },
+    { area: 'eBPF', project: 'ebpf-instrumentation (OBI)', version: 'v1.0.1', date: '2026-12-11', change: 'First patch on the 1.0 line: a fix to legacy glob matching.', href: 'https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/releases/tag/v1.0.1' },
+  ]}
+/>
+
+No releases in the window from the specification, OTLP, JavaScript, Python, Go, the Java agent, the
+operator, Android or Swift. Semantic conventions v1.46.0 and .NET 1.22.0 came out on 14 December,
+a day after this window closed; they are in next week's issue.
+
+## Client-side and RUM
+
+<Item id="browser-sdk-0-11" title="browser-sdk 0.11.0 takes one export URL per signal" label="breaking" date="2026-12-10"
+  why="There is no deprecation period. A setup that passed one root URL to `startBrowserSdk` logs an error and does not start after the upgrade, so no data leaves the page until the configuration is changed."
+  todo="With `startBrowserSdk`, give `logs` and `traces` their own `exportConfig.url`, ending in `/v1/logs` and `/v1/traces`. With `quickStartBrowserSdk`, rename `exportUrl` to `exportBaseUrl`. On browser-instrumentation 0.15.0, check any fetch hook that writes `error.type`, the status code or the span status: its value is now the one exported."
+  sources={[
+    { label: 'browser-sdk 0.11.0', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.11.0' },
+    { label: 'PR #598: export URLs per signal', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/598' },
+    { label: 'browser-instrumentation 0.15.0', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.15.0' },
+    { label: 'client-side conventions v0.2.0-dev', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/releases/tag/v0.2.0-dev' },
+  ]}
+  deeper={[{ label: 'Browser SIG, 10 December 2026 (part 9)', href: '/blog/otel-browser-sig-2026-12-10/' }]}>
+
+Released 10 December with browser-api 0.4.0 and browser-instrumentation 0.14.0. The old root URL
+had its path replaced, so a Collector behind a path prefix could not be used; `exportBaseUrl` keeps
+the prefix and appends the signal path. A day later, browser-instrumentation 0.15.0 moved the fetch
+hook to run after the status is set, as the XHR hook already did, and named spans for unknown HTTP
+methods `HTTP`. On 8 December the client-side conventions released v0.2.0-dev, which now holds the
+`session`, `app`, `device` and `browser` definitions that the core registry deprecated.
+
+</Item>
+
+## Vendors
+
+Only what each company announced itself, in our words. Nothing here is an endorsement.
+
+<Item id="vendors-week" title="Grafana, New Relic, Elastic, Datadog and Sentry" label="vendor" date="2026-12-09"
+  why="Grafana's release changes the default editor for everyone who builds panels. The others are product features; two of them are about what a client-side SDK can see when an app looks fine from the server."
+  todo="On self-managed Grafana, try the new query editor before upgrading a shared instance; `queryEditorNext = false` under `[feature_toggles]` keeps the classic one. Nothing to do for the rest unless you use those products."
+  sources={[
+    { label: 'Grafana 13.4 release', href: 'https://grafana.com/blog/grafana-13-4-release-all-the-latest-features/' },
+    { label: 'New Relic: Infrastructure 360', href: 'https://newrelic.com/blog/infrastructure-monitoring/infrastructure-360-generally-available' },
+    { label: 'Elastic: nightshift AI SRE', href: 'https://www.elastic.co/observability-labs/blog/elastic-nightshift-ai-sre-alert-investigation' },
+    { label: 'Datadog: Bits AI in RUM', href: 'https://www.datadoghq.com/blog/rum-bits-ai/' },
+    { label: 'Sentry: unresponsive games', href: 'https://blog.sentry.io/app-hang-detection-games/' },
+  ]}>
+
+- **Grafana** (9 December): Grafana 13.4. The redesigned query editor is generally available and is the default when you edit a panel. Dashboards get undo and redo, and cross-dashboard variables are generally available.
+- **New Relic** (8 December): Infrastructure 360 is generally available for AWS and Azure. It lists discovered cloud resources, how they relate and what changed in their configuration, and shows which ones report through an agent or OpenTelemetry.
+- **Elastic** (8 December): an agent that investigates alerts, named nightshift AI SRE, is in technical preview on Elastic Observability Serverless.
+- **Datadog** (8 December): described Bits AI investigations and chat over RUM data, such as Core Web Vitals and sessions.
+- **Sentry** (7 December): its SDKs for Unity, Unreal and custom engines report a frozen game with a stack trace of where the main thread was stuck.
+
+</Item>
+
+## Community and events
+
+<Item id="events-dates" title="KubeCon Europe's schedule is out; Observability Day is on 15 March" label="event" date="2026-12-09"
+  why="If you are going to Barcelona, the sessions can be picked now. The co-located day needs the all-access pass."
+  sources={[
+    { label: 'KubeCon + CloudNativeCon Europe 2027 schedule', href: 'https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/' },
+    { label: 'Observability Day', href: 'https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/co-located-events/observability-day/' },
+    { label: 'FOSDEM 2027 schedule', href: 'https://fosdem.org/2027/schedule/' },
+  ]}>
+
+KubeCon + CloudNativeCon Europe published its schedule on 9 December; the event is on 15 to 18
+March 2027 in Barcelona, with Observability Day on Monday 15 March. FOSDEM's schedule page is up
+for 30 and 31 January, but the Monitoring and Observability room has no day or room yet.
+
+</Item>
+
+## Reading list
+
+Posts from the window that taught us something, summarised in our words.
+
+<Item id="read-honeycomb" title="Incident report: 52 minutes of lost ingest at Honeycomb" label="read" date="2026-12-07"
+  why="Any backend can refuse your data for an hour. What you lose depends on the retry and queue settings of your exporters and Collectors, and this is a detailed account from the receiving side."
+  sources={[{ label: 'Fred Hebert, Morgan Schryver and Liz Fong-Jones, Honeycomb blog', href: 'https://www.honeycomb.io/blog/incident-report-ingestion-outage' }]}
+  deeper={[{ label: 'The math of queues and Little\'s law', href: '/blog/math-queues-and-littles-law/' }]}>
+
+On 25 November, Honeycomb's US ingest was badly degraded for 42 minutes and then switched off for
+10; data that was rejected and not retried with success was lost. The team's finding is that a
+month of tested optimisations for peak load had raised what each instance carried before scaling
+out, which made the service more brittle, not less.
+
+</Item>
+
+<Item id="read-parquet" title="Is Parquet good enough for your logs?" label="read" date="2026-12-07"
+  why="A vendor benchmark, and it says so in its first line. It is still useful: the dataset is OpenTelemetry logs, the benchmark is someone else's, and the results can be reproduced."
+  sources={[{ label: 'François Massot, Sarjeel Yusuf and Pascal Seitz, Datadog blog', href: 'https://www.datadoghq.com/blog/log-search-engine-benchmark/' }]}>
+
+Four engines run cold searches over a billion logs on S3: Datadog's own, ClickHouse, OpenSearch and
+DuckDB on Parquet. Their engine is fastest in their numbers, and they also report that DuckDB on
+Parquet costs the least in infrastructure when searches are rare.
+
+</Item>
+
+<Item id="read-dora" title="23 deployments or 45? DORA metrics from telemetry you already collect" label="read" date="2026-12-09"
+  why="The queries are Elastic's, but the lesson is not: a delivery metric is a definition first and a query second."
+  sources={[{ label: 'Jeffrey Rengifo, Elastic Observability Labs', href: 'https://www.elastic.co/observability-labs/blog/dora-metrics-opentelemetry-cicd-esql' }]}>
+
+GitHub Actions runs exported as OpenTelemetry CI/CD traces, over four hours and 20 merged pull
+requests, give 23 deployments or 45 and a change failure rate of 18.2% or 13.6%. Both are right;
+the queries count different things.
+
+</Item>
+
+<Item id="read-python-logs" title="Structured Python logs with OpenTelemetry" label="read" date="2026-12-10"
+  why="A small before and after for the Python logs signal that became stable last week."
+  sources={[{ label: 'Jeffrey Rengifo, Elastic Observability Labs', href: 'https://www.elastic.co/observability-labs/blog/structured-python-logs-opentelemetry' }]}
+  deeper={[{ label: 'The o11y radar #5: Python logs are stable', href: '/newsletter/2026-12-08/#python-logs-stable' }]}>
+
+A script printed eight lines containing "failed" when two deliveries had failed. Moving the details
+out of the message and into `extra`, sent through the OpenTelemetry Python SDK, turns them into
+fields that one filter can answer.
+
+</Item>
+
+## From ouo11y
+
+<Item id="ours" title="Our week" label="ours" date="2026-12-11"
+  why="We write the hands-on version of what this newsletter reports."
+  sources={[{ label: 'Browser SIG, 10 December 2026', href: '/blog/otel-browser-sig-2026-12-10/' }]}>
+
+Part 9 of [OpenTelemetry in the browser](/blog/series/opentelemetry-in-the-browser/) covers the
+Browser SIG meeting of 10 December, the export URL change with before and after code, and the open
+question of how to model soft navigations.
+
+</Item>
+
+Seen something we should cover next week, or a mistake? Write to
+[news@ouo11y.com](mailto:news@ouo11y.com).
