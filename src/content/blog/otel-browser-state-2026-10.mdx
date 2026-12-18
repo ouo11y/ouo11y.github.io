@@ -5,7 +5,7 @@ date: 2026-10-29
 tags: [opentelemetry, browser, hands-on]
 series: "OpenTelemetry in the browser"
 part: 1
-updated: 2026-12-11
+updated: 2026-12-18
 ---
 import Note from '../../components/Note.astro';
 import Timeline from '../../components/diagrams/Timeline.astro';
@@ -20,6 +20,10 @@ October 2026 is a confusing month to start. In one week:
 - On 22 October, the Browser SIG released [`@opentelemetry/browser-sdk` 0.6.0](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-sdk-v0.6.0) and [`@opentelemetry/browser-instrumentation` 0.9.0](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.9.0) from its own repository. They are built on OTel JS **2.12**, not 3.0.
 
 So the newest browser packages and the newest JS SDK do not fit together yet. We installed both, hit the edges, and wrote down what works today.
+
+<Note title="Updated 18 December 2026">
+New versions: use browser-sdk 0.11.0 and browser-instrumentation 0.15.0, still with `@opentelemetry/api@1.10.0`. browser-instrumentation 0.15.0 runs the fetch `applyCustomAttributesOnSpan` hook after the span status is set, and names spans for unknown HTTP methods `HTTP`. `instrumentation-web-exception` 0.20.0 now says in its README that it is deprecated. See [part 10](/blog/otel-browser-sig-2026-12-17/).
+</Note>
 
 <Note title="Updated 11 December 2026">
 New versions: use browser-sdk 0.11.0 and browser-instrumentation 0.14.0, still with `@opentelemetry/api@1.10.0`. browser-sdk 0.11.0 removes the root export URL: give each signal its own `exportConfig.url`, or pass `exportBaseUrl` to `quickStartBrowserSdk`. The setup page below uses per-signal URLs already. See [part 9](/blog/otel-browser-sig-2026-12-10/).
@@ -126,7 +130,7 @@ Every instrumentation comes from `@opentelemetry/browser-instrumentation/experim
       why: 'The old one used Zone.js to make the click the parent of the requests it caused. The new one emits a <code>browser.user_action.click</code> event and needs no zones.',
       sources: [{ label: 'roadmap', href: 'https://github.com/open-telemetry/opentelemetry-browser/blob/main/docs/roadmap.md#package-consolidation' }] },
     { from: '@opentelemetry/instrumentation-web-exception', to: '<code>browser-instrumentation/experimental/errors</code>', status: 'superseded', signal: 'Events',
-      why: 'The deprecation notice is in review in contrib (PR #3832); the package itself is not deprecated on npm yet.',
+      why: 'Its README carries a deprecation notice and migration steps since 0.20.0 (16 December 2026, PR #3832); the package itself is not deprecated on npm yet.',
       sources: [{ label: 'opentelemetry-js-contrib#3832', href: 'https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3832' }] },
     { from: '@opentelemetry/instrumentation-browser-navigation', to: '<code>browser-instrumentation/experimental/navigation</code>', status: 'superseded', signal: 'Events',
       why: 'Same plan as web-exception, tracked in #238.',

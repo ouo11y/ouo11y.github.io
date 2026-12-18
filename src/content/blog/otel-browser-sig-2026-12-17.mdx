@@ -1,0 +1,195 @@
+---
+title: "Browser SIG, 17 December 2026: browser-instrumentation 0.15.0 runs the fetch hook last, and OTel JS 3.2.0 brings back a second copy of core"
+description: "The Browser SIG met on 17 December with a short agenda: generated semantic convention constants, and when a fetch span should end. browser-instrumentation 0.15.0 reached npm on 11 December with a breaking change to the fetch hook. OpenTelemetry JS 3.2.0, semantic conventions 1.46.0 and a contrib release with the web-exception deprecation notice followed."
+date: 2026-12-18
+tags: [opentelemetry, browser, community]
+series: "OpenTelemetry in the browser"
+part: 10
+---
+import Note from '../../components/Note.astro';
+import BrowserHistory from '../../components/diagrams/BrowserHistory.astro';
+import Flow from '../../components/diagrams/Flow.astro';
+
+[Part 9](/blog/otel-browser-sig-2026-12-10/) covered up to 11 December. This part covers **11 to 18 December 2026**, and the meeting of **17 December**. The meeting was short. Most of the week's changes came from releases: one from the Browser SIG's repository, and three from the projects it builds on.
+
+<Note title="Sources for this post">
+The SIG's public [meeting notes](https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ) (read on 18 December 2026), merged and open PRs, issues and releases in [opentelemetry-browser](https://github.com/open-telemetry/opentelemetry-browser), [opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js), [opentelemetry-js-contrib](https://github.com/open-telemetry/opentelemetry-js-contrib), [opentelemetry-demo](https://github.com/open-telemetry/opentelemetry-demo), [semantic-conventions](https://github.com/open-telemetry/semantic-conventions) and [semantic-conventions-client-side](https://github.com/open-telemetry/semantic-conventions-client-side), and the npm registry. No recordings, Slack or YouTube.
+</Note>
+
+<Note type="tip" title="The short answer, 18 December 2026">
+Use `@opentelemetry/browser-sdk@0.11.0` and `@opentelemetry/browser-instrumentation@0.15.0` with `@opentelemetry/api@1.10.0`. If a fetch hook of yours sets the status code, the span status or `error.type`, read [the hook section](#browser-instrumentation-0150-the-fetch-hook-runs-last) before you upgrade. A fresh install now pulls two copies of OTel JS core again; it costs about 1 kB in a minified bundle ([measured below](#opentelemetry-js-320-and-the-second-copy-of-core)).
+</Note>
+
+## The week at a glance
+
+<BrowserHistory
+  caption="11 to 18 December 2026. Every entry links its PR, release or the meeting notes. Untick a track to hide it."
+  tracks={[
+    { id: 'sig', label: 'SIG meeting', tone: 'info' },
+    { id: 'repo', label: 'opentelemetry-browser', tone: 'ok' },
+    { id: 'conv', label: 'Conventions', tone: 'accent' },
+    { id: 'js', label: 'OTel JS and contrib', tone: 'warn' },
+  ]}
+  items={[
+    { date: '2026-12-11', track: 'repo', title: 'Unknown HTTP methods are named HTTP; knownMethods option (#587)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/587' },
+    { date: '2026-12-11', track: 'repo', title: 'Breaking: the fetch hook runs after the span status is set (#604)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/604' },
+    { date: '2026-12-11', track: 'repo', title: 'browser-instrumentation 0.15.0 on npm', href: 'https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.15.0' },
+    { date: '2026-12-14', track: 'conv', title: 'Core semantic conventions v1.46.0: browser, session, app and device deprecated', href: 'https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.46.0' },
+    { date: '2026-12-14', track: 'repo', title: 'Breaking: errors hook typed as ErrorLike (#602), merged, not released', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/602' },
+    { date: '2026-12-15', track: 'conv', title: 'Client-side registry takes the web vital navigation attributes (#73) and delivery_type (#81)', href: 'https://github.com/open-telemetry/semantic-conventions-client-side/pull/73' },
+    { date: '2026-12-16', track: 'js', title: 'OpenTelemetry JS 3.2.0 and experimental 0.303.0', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.2.0' },
+    { date: '2026-12-16', track: 'js', title: 'Contrib: instrumentation-web-exception 0.20.0 carries the deprecation notice', href: 'https://github.com/open-telemetry/opentelemetry-js-contrib/releases/tag/instrumentation-web-exception-v0.20.0' },
+    { date: '2026-12-16', track: 'repo', title: 'Question opened: when should a fetch span end? (#621)', href: 'https://github.com/open-telemetry/opentelemetry-browser/issues/621' },
+    { date: '2026-12-17', track: 'repo', title: 'Migration docs for emitted data changes merged (#541 to #545)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/541' },
+    { date: '2026-12-17', track: 'sig', title: 'SIG meeting: semconv constants, fetch span end time', href: 'https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ' },
+    { date: '2026-12-17', track: 'repo', title: 'Draft: generate semconv constants from the client-side registry (#622)', href: 'https://github.com/open-telemetry/opentelemetry-browser/pull/622' },
+  ]}
+/>
+
+## The meeting of 17 December
+
+The [notes](https://docs.google.com/document/d/1G3yBAV5SzWBO3mmsBUos5bsn4yxsqkS1MLWl1urVojQ) list four attendees, from Datadog, Elastic, Cisco and Microsoft, and two agenda items. They record no discussion and no decisions. Everything below comes from the linked PR and issue.
+
+**Semconv constants**, [draft PR #622](https://github.com/open-telemetry/opentelemetry-browser/pull/622), from Grafana Labs' Martin Kuba. Today each instrumentation keeps its own `semconv.ts` with its attribute and event names. The draft adds a script that runs [Weaver](https://github.com/open-telemetry/weaver) against a pinned release of the [client-side registry](https://github.com/open-telemetry/semantic-conventions-client-side) and writes the constants into the instrumentation and SDK packages; the generated files are committed. It was opened a few minutes before the call and is a draft with no reviews. It matters because it ties the names the packages emit to a registry release: a name that is not in the registry cannot be generated. Two PRs opened the same week bring the registry closer to what the code emits ([below](#conventions-core-v1460-and-four-client-side-prs)).
+
+**When should a fetch span end?** [Issue #621](https://github.com/open-telemetry/opentelemetry-browser/issues/621), from Abinet Debele. The fetch instrumentation clones each response and reads the clone to the end; the span ends when JavaScript sees the read finish. The classic document load instrumentation ended its resource spans at `PerformanceResourceTiming.responseEnd`, the time the browser received the last byte. The two can differ, because the read is scheduled on the main thread. The issue asks which one a fetch span's duration is meant to be, asks for the answer to be documented, and asks what happens to aborted requests and failed body reads.
+
+One comment, posted the day before the call, reports a test: a response sent in two chunks 35 ms apart ended 0.2 ms after `responseEnd` in Chromium, and 143 ms after it when the main thread was kept busy for 180 ms once the headers arrived, with about the same delay in Firefox and WebKit. Its author prefers keeping today's behaviour and documenting it. The reason given: a fetch has a matching resource timing entry only while the browser's resource timing buffer has room, so a span that used `responseEnd` when it could would mean one thing for some requests and another for the rest. The issue is open and nothing is decided.
+
+<Flow
+  caption="The two candidate end times for a fetch span in issue #621. Today the span ends at the lower one."
+  columns={[
+    { label: 'Network', nodes: [{ title: 'Last byte received', sub: '<code>responseEnd</code> in Resource Timing', tone: 'info' }], arrow: 'main thread busy?' },
+    { label: 'JavaScript', nodes: [{ title: 'Clone read finishes', sub: '0.2 ms later when idle, 143 ms in the busy test', tone: 'warn' }], arrow: 'ends' },
+    { label: 'Span', nodes: [{ title: 'Fetch span', sub: 'duration includes the wait', tone: 'ok' }] },
+  ]}
+/>
+
+**Not on the agenda:** soft navigations. [Issue #599](https://github.com/open-telemetry/opentelemetry-browser/issues/599) asked for comments before this meeting. It got one more, on 12 December, with a test of the processor idea from part 9: two fetches started between a soft navigation and its performance entry. In Chrome both spans carried the old navigation id and both resource timing logs the new one; in Firefox the logs carried no id. Its author could attribute the requests correctly only by joining each log to its span and reading an id the app had set itself. The issue is open.
+
+## What shipped
+
+| Date | Package | Version | What changed |
+|---|---|---|---|
+| 11 Dec | [`@opentelemetry/browser-instrumentation`](https://github.com/open-telemetry/opentelemetry-browser/releases/tag/browser-instrumentation-v0.15.0) | 0.15.0 | **Breaking**: fetch hook order ([#604](https://github.com/open-telemetry/opentelemetry-browser/pull/604)). Also [#587](https://github.com/open-telemetry/opentelemetry-browser/pull/587) and [#609](https://github.com/open-telemetry/opentelemetry-browser/pull/609). |
+| 14 Dec | [Semantic conventions](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.46.0) | 1.46.0 | Deprecates `browser`, `session`, `app` and `device` in core. |
+| 16 Dec | [OpenTelemetry JS](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.2.0) | 3.2.0, [0.303.0](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental%2Fv0.303.0), [2.12.2](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v2.12.2) | Fixes and input limits; details below. |
+| 16 Dec | [`@opentelemetry/instrumentation-web-exception`](https://github.com/open-telemetry/opentelemetry-js-contrib/releases/tag/instrumentation-web-exception-v0.20.0) | 0.20.0 | The deprecation notice is now in the published README. |
+
+`@opentelemetry/browser-sdk` did not release; 0.11.0 is still the latest, and it works with browser-instrumentation 0.15.0. Both still need `@opentelemetry/api` `>=1.10.0 <1.11.0`.
+
+### browser-instrumentation 0.15.0: the fetch hook runs last
+
+`applyCustomAttributesOnSpan` is the function you pass to the fetch and XHR instrumentations to add your own attributes when a request finishes. Until 0.14.0, fetch called it **before** it wrote `http.response.status_code`, the span status and `error.type`, and XHR called it **after**. The package's README shows one function shared by both, so the same line of code had two outcomes: an `error.type` set on a 500 response was exported on the XHR span and overwritten with `"500"` on the fetch span.
+
+[#604](https://github.com/open-telemetry/opentelemetry-browser/pull/604) moves the fetch call to the end, directly before the span ends. The PR gives the reason from the [HTTP span status rules](https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status): a 404 is not an error when the app is only checking whether something exists, and only the app knows that. Its hook has to run last to say so.
+
+<Flow
+  caption="Order of writes on a fetch span for a 500 response, before and after browser-instrumentation 0.15.0."
+  columns={[
+    { label: 'First', nodes: [{ title: '0.14.0: your hook', sub: 'sets <code>error.type</code>', tone: 'warn' }, { title: '0.15.0: instrumentation', sub: 'status code, status, <code>error.type="500"</code>', tone: 'ok' }], arrow: 'then' },
+    { label: 'Second', nodes: [{ title: '0.14.0: instrumentation', sub: 'overwrites with <code>"500"</code>', tone: 'warn' }, { title: '0.15.0: your hook', sub: 'its values stay', tone: 'ok' }], arrow: 'exported' },
+    { label: 'On the span', nodes: [{ title: '<code>error.type="500"</code>', sub: 'your value is lost', tone: 'warn' }, { title: 'your <code>error.type</code>', sub: 'same as XHR', tone: 'ok' }] },
+  ]}
+/>
+
+It is breaking only for a fetch hook that writes one of those three things. Such a hook did nothing visible before and now changes what is exported. A hook that only adds its own attributes is not affected, and XHR did not change.
+
+The other two changes in 0.15.0:
+
+- **Unknown HTTP methods** ([#587](https://github.com/open-telemetry/opentelemetry-browser/pull/587)). A request with a method outside the known list, such as `PROPFIND`, produced a span named `_OTHER`. It is now named `HTTP`, as the [HTTP conventions](https://opentelemetry.io/docs/specs/semconv/http/http-spans/#name) say, with `http.request.method` set to `_OTHER` and the real method in `http.request.method_original`. A new `knownMethods` option on both instrumentations replaces the default list. Methods are now matched without regard to case.
+- **XHR header injection** ([#609](https://github.com/open-telemetry/opentelemetry-browser/pull/609)). The XHR instrumentation now injects trace headers into a `Headers` object and then copies them onto the request, as fetch always did. A custom propagator that ignored the setter it is given and called `setRequestHeader` on the carrier now receives a `Headers` and throws. A propagator that uses the setter is not affected.
+
+**What we ran.** On 18 December, in an empty folder with Node 24.15.0 and npm 11.12.1, we installed browser-sdk 0.11.0, browser-instrumentation 0.15.0 and api 1.10.0. We bundled a page with esbuild 0.25.12 that starts the SDK with the fetch and XHR instrumentations and a span processor that keeps every finished span, served it from a small local server, and opened it in Chromium 156. The page's fetch hook sets `error.type` to `checkout_failed` when the response status is 500. Results:
+
+- `fetch('/fail')`, answered with a 500: the span has `http.response.status_code` 500, error status, and `error.type` `checkout_failed`. The hook's value was exported.
+- `fetch` and `XMLHttpRequest` with method `PROPFIND`: both spans are named `HTTP`, with `http.request.method` `_OTHER` and `http.request.method_original` `PROPFIND`.
+- `fetch('/ok', { method: 'get' })`: the span is named `GET`, and `http.request.method_original` is `get`.
+
+We did not test #609 with a custom propagator.
+
+### Merged and waiting for 0.16.0
+
+The open release PR, [#616](https://github.com/open-telemetry/opentelemetry-browser/pull/616), previews browser-instrumentation 0.16.0:
+
+- **Breaking, types only** ([#602](https://github.com/open-telemetry/opentelemetry-browser/pull/602), described in part 9): the errors instrumentation's `applyCustomAttributes` hook receives `ErrorLike | string`. A hook annotated with `Error` stops compiling; runtime behaviour is the same.
+- **`FetchError.cause`** ([#619](https://github.com/open-telemetry/opentelemetry-browser/pull/619)): when reading the response body fails, the fetch hook receives an object with `name`, `message` and `status`. It now also has `cause`, the original error, so the hook can read its stack.
+- **Request body size** ([#615](https://github.com/open-telemetry/opentelemetry-browser/pull/615)): with `measureRequestSize` on, `fetch(request, init)` recorded a missing or wrong `http.request.body.size`. It now measures the merged request.
+
+Five documentation PRs, [#541](https://github.com/open-telemetry/opentelemetry-browser/pull/541) to [#545](https://github.com/open-telemetry/opentelemetry-browser/pull/545), merged on 17 December. They add to the repository's migration docs what each new instrumentation (fetch, XHR, user interaction, navigation, exceptions) emits compared with the classic package it replaces. If you are planning a move from the classic packages, they are the place to find which attribute went where.
+
+### OpenTelemetry JS 3.2.0, and the second copy of core
+
+[3.2.0](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.2.0) came out on 16 December. For a browser app, these are the changes that matter:
+
+- The two fixes part 9 was waiting for: recording a `Symbol` as an exception no longer throws ([#7425](https://github.com/open-telemetry/opentelemetry-js/pull/7425)), and `shutdown()` and `forceFlush()` wait for every processor before they settle ([#7421](https://github.com/open-telemetry/opentelemetry-js/pull/7421)).
+- Attribute values nested deeper than 64 levels are replaced with `null`, on spans, span links and log records ([#7499](https://github.com/open-telemetry/opentelemetry-js/pull/7499)).
+- An incoming `traceparent` longer than 256 characters or `tracestate` longer than 2048 is rejected when it is parsed ([#7492](https://github.com/open-telemetry/opentelemetry-js/pull/7492)).
+
+**The duplicate is back.** browser-sdk 0.11.0 asks for `^3.1.2` of `core`, `resources`, `sdk-trace` and `sdk-logs`, so a fresh install now takes 3.2.0. It asks for `^0.302.0` of the OTLP exporters, which does not allow 0.303.0, and the 0.302.0 exporters pin 3.1.2 exactly. This is the situation [part 8](/blog/otel-browser-sig-2026-12-03/) described, one version later. In our install above, `npm ls --all` shows both 3.2.0 and 3.1.2 of all four packages and reports no errors.
+
+This time we measured it. With an `overrides` block in `package.json` that pins the four packages to `3.1.2`, `npm ls --all` shows one copy of each. The test page above, bundled and minified with esbuild:
+
+| | Minified | Gzipped |
+|---|---|---|
+| Fresh install (3.2.0 and 3.1.2) | 95.0 kB | 28.4 kB |
+| With `overrides` to 3.1.2 | 93.7 kB | 28.1 kB |
+
+The bundler drops most of the second copy because little of it is used. The price of pinning is that you do not get the 3.2.0 fixes in the SDK packages. We ran the fresh-install bundle in a browser; we only built the pinned one. By 18 December no PR in the browser repository moves the exporters to 0.303.0.
+
+### Contrib: the classic browser packages
+
+A [contrib release](https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3962) on 16 December updated the classic packages:
+
+- **`instrumentation-web-exception` 0.20.0** publishes the README from [#3832](https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3832). We read it from the registry with `npm view`: it starts with a deprecation notice that points to the errors instrumentation in `@opentelemetry/browser-instrumentation`, followed by migration steps. The package is **not** flagged deprecated on npm, so `npm install` prints no warning.
+- **`instrumentation-document-load` 0.72.0** ignores navigation timings whose value is zero ([#3693](https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3693)) and cancels a pending page load collection on `disable()` ([#3935](https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3935)).
+- **`instrumentation-browser-navigation` 0.21.0** applies `sanitizeUrl` and `applyCustomLogRecordData` to the hard navigation it emits when it is created ([#3967](https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3967)). If you rely on `sanitizeUrl` to keep tokens out of URLs, the first event of every page load did not go through it before this version.
+
+**npm deprecation flags** did not change: `sdk-trace-web`, `sdk-trace-base` and `api-events` are flagged; `instrumentation-fetch`, `instrumentation-xml-http-request`, `instrumentation-document-load`, `instrumentation-user-interaction`, `instrumentation-long-task`, `instrumentation-web-exception`, `instrumentation-browser-navigation`, `auto-instrumentations-web` and `opentelemetry-browser-detector` are not.
+
+## The queue
+
+One open PR has `!` in its title: [#578](https://github.com/open-telemetry/opentelemetry-browser/pull/578), `NavigationInstrumentation` on the Navigation API by default (part 7). It is approved.
+
+Also open:
+
+- [#595](https://github.com/open-telemetry/opentelemetry-browser/pull/595), the export-loop fix from part 9, approved. Its author tried the stashed-context idea raised at the 10 December meeting and answered on the PR that it cannot see the exports, because the OTLP transport calls the unpatched `fetch`, and that a logs-only setup has no context manager to read the flag from. The author wants to keep the URL match; the PR is not merged.
+- [#618](https://github.com/open-telemetry/opentelemetry-browser/pull/618), approved: when the fetch instrumentation itself fails, its fallback could call `fetch` a second time. The PR makes sure the wrapped `fetch` is called at most once.
+- [#620](https://github.com/open-telemetry/opentelemetry-browser/pull/620): detect a caller's abort from the request's signal instead of the error's name, so that `controller.abort(new Error('cancel'))` is not recorded as an error, and always set `error.type` on a failed fetch.
+- [#623](https://github.com/open-telemetry/opentelemetry-browser/pull/623): measure binary request bodies as bytes, not as decoded text.
+- [#617](https://github.com/open-telemetry/opentelemetry-browser/pull/617): a doc page that maps the classic `documentFetch` and `resourceFetch` spans to the new navigation and resource timing logs.
+- [#551](https://github.com/open-telemetry/opentelemetry-browser/pull/551) (code location on exception events) is approved; [#472](https://github.com/open-telemetry/opentelemetry-browser/pull/472) (signed URL redaction) still has changes requested.
+
+## Conventions: core v1.46.0, and four client-side PRs
+
+**Core [v1.46.0](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.46.0)**, 14 December, is the first core release that carries the move parts 7 to 9 followed. It deprecates the `app`, `session`, `browser` and `device` conventions in favour of the client-side registry; the definitions stay in core. It also removes the `browser` and `device` **entities**, while the `browser.*` and `device.*` resource attributes stay defined. A day later [#4480](https://github.com/open-telemetry/semantic-conventions/pull/4480) marked the whole client instrumentation area in core as not accepting changes. Attribute names did not change. The npm package `@opentelemetry/semantic-conventions` is still at 1.45.0.
+
+**Client-side registry.** No new release; the latest is still v0.2.0-dev. Merged on 15 December, and so only on `main`:
+
+- [#73](https://github.com/open-telemetry/semantic-conventions-client-side/pull/73): `browser.web_vital.navigation_id`, `browser.web_vital.navigation_url`, and the `soft-navigation` value of `browser.web_vital.navigation_type`. Part 9 expected the name to move; it merged as proposed. If [#599](https://github.com/open-telemetry/opentelemetry-browser/issues/599) puts a navigation id on every signal, that will need a second, more general name.
+- [#81](https://github.com/open-telemetry/semantic-conventions-client-side/pull/81): `browser.resource_timing.delivery_type`, with the values `cache` and `navigational-prefetch`, for resource and navigation timing events.
+
+Open since 15 December: [#85](https://github.com/open-telemetry/semantic-conventions-client-side/pull/85) (`browser.long_animation_frame`) and [#86](https://github.com/open-telemetry/semantic-conventions-client-side/pull/86) (`browser.element_timing`). Both events are already emitted by browser-instrumentation and are not in the registry yet, which is the gap the constants draft #622 will run into.
+
+## Mobile
+
+Nothing new for RUM. OpenTelemetry Android's latest is still [1.9.0](https://github.com/open-telemetry/opentelemetry-android/releases/tag/v1.9.0). OpenTelemetry Swift's is still [3.0.0](https://github.com/open-telemetry/opentelemetry-swift/releases/tag/3.0.0) from 27 November. One correction: parts 8 and 9 called it a pre-release. GitHub lists it today as the latest release with no pre-release flag, and we could not tell whether the flag changed or we misread it. The demo's `session.id` issue, [opentelemetry-demo #4442](https://github.com/open-telemetry/opentelemetry-demo/issues/4442), is still open with no comments.
+
+## What it means if you instrument a web app today
+
+- **If your fetch hook sets `http.response.status_code`, the span status or `error.type`**, check it before you move to browser-instrumentation 0.15.0. Its values are now exported. If the hook was written to mark some 4xx responses as not errors, it starts working with this version.
+- **If your dashboards or alerts match span names**, look for `_OTHER`. Requests with an unknown method are now named `HTTP`. If your app uses WebDAV or another extra method, add it to `knownMethods`.
+- **If you wrote your own propagator** and it calls `setRequestHeader` on the carrier, change it to use the setter it is given before you upgrade.
+- **If you annotate the errors hook with `Error`**, change it to `ErrorLike | string` or drop the annotation before 0.16.0.
+- **If bundle size is tight**, pinning the four OTel JS packages to 3.1.2 saves about 1.3 kB minified. For most apps that is not worth losing the 3.2.0 fixes.
+- **If you still use `instrumentation-web-exception`**, its own README now tells you to move and how. Nothing forces it yet.
+- **If you use `instrumentation-browser-navigation` with `sanitizeUrl`**, upgrade to 0.21.0.
+- **If you compare fetch span durations with Resource Timing**, expect the span to be longer when the main thread is busy, and follow [#621](https://github.com/open-telemetry/opentelemetry-browser/issues/621).
+
+## What to watch next
+
+- **Whether the SIG meets on 24 and 31 December.** The notes do not say. We will cover whichever meeting comes next.
+- **browser-instrumentation 0.16.0** ([#616](https://github.com/open-telemetry/opentelemetry-browser/pull/616)), and whether #578 joins it.
+- **A browser-sdk release on the 0.303.0 exporters**, which would end the duplicate.
+- **[#622](https://github.com/open-telemetry/opentelemetry-browser/pull/622)** leaving draft, and client-side #85 and #86.
+- **The answer to [#621](https://github.com/open-telemetry/opentelemetry-browser/issues/621)**, and anything new on soft navigations in [#599](https://github.com/open-telemetry/opentelemetry-browser/issues/599).
