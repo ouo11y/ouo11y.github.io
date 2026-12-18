@@ -45,7 +45,7 @@ That prints `ZGVtbzpwdF9kZXZfZGVtb18wMDAwMDAwMDAwMDAwMDAw` for the local stack's
 
 ## Node
 
-From [Quickstart 2](/docs/quickstarts/2-tiny-shop-otel/), OpenTelemetry JS 3.0 with Express. Install:
+OpenTelemetry JS 3.0 with Express. Install:
 
 ```bash
 npm install @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/sdk-trace @opentelemetry/resources @opentelemetry/semantic-conventions @opentelemetry/exporter-trace-otlp-http @opentelemetry/instrumentation-http @opentelemetry/instrumentation-express @opentelemetry/baggage-span-processor
@@ -207,6 +207,6 @@ Same-origin APIs need nothing: no preflight happens.
 
 1. Click through your app so it calls the API.
 2. In Grafana, **Explore**, pick Tempo and run `{ resource.service.name = "orders-api" }` (your service name). The root of each trace is the browser's span; your server span is its child.
-3. Run `{ span.session.id = "<a session id>" }` with an id from the ouo11y app: the browser's spans and yours come back together.
+3. Run `{ span.session.id = "<a session id>" }` with a `session.id` from Loki in Explore: the browser's spans and yours come back together.
 
 If the server span is a root of its own, `traceparent` did not arrive: check `propagateTo` and CORS. If it is a child but has no `session.id`, `baggage` did not arrive or no baggage processor is registered.
