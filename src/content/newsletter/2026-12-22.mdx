@@ -1,0 +1,273 @@
+---
+title: "The o11y radar #7, week of 14 December 2026: specification 1.64.0 removes the Zipkin exporter, semantic conventions 1.46.0 renames Kubernetes and FaaS attributes, .NET 1.22.0 has five breaking changes"
+description: Specification 1.64.0 removes the Zipkin exporter and marks four sections stable, semantic conventions 1.46.0 renames Kubernetes volume and FaaS attributes and deprecates the client-side groups in core, .NET 1.22.0 changes baggage flow and the simple OTLP processor, and OpenTelemetry JS 3.2.0 puts limits on incoming headers.
+date: 2026-12-22
+issue: 7
+tags: [opentelemetry, specification, semantic-conventions, dotnet, javascript, vendors, newsletter]
+inThisIssue:
+  - text: "Specification 1.64.0: the Zipkin exporter is gone, four sections are stable"
+    href: "#spec-1-64"
+  - text: "Semantic conventions 1.46.0 renames `k8s.volume.*`, `faas.coldstart` and `faas.instance`"
+    href: "#semconv-1-46"
+  - text: ".NET 1.22.0: baggage flows as a snapshot, the simple OTLP processor exports in the background"
+    href: "#dotnet-1-22"
+  - text: "OpenTelemetry JS 3.2.0 and 2.12.2 limit incoming `traceparent`, `tracestate` and `baggage`"
+    href: "#js-3-2"
+  - text: "The transform processor's v1 promise, in the Collector SIG's words"
+    href: "#transform-v1-post"
+  - text: "Browser: `app`, `session`, `browser` and `device` are deprecated in the core conventions"
+    href: "#client-side-week"
+  - text: "Datadog and New Relic both keep telemetry in your own cloud account"
+    href: "#vendors-week"
+---
+import Item from '../../components/newsletter/Item.astro';
+import ReleaseRadar from '../../components/newsletter/ReleaseRadar.astro';
+import StabilityMoves from '../../components/newsletter/StabilityMoves.astro';
+
+This issue covers 14 to 20 December. The Collector had no release; the week belonged to the
+specification, the semantic conventions and the SDKs, with patch releases for Java and Python
+before the holidays.
+
+## OpenTelemetry
+
+<StabilityMoves
+  caption="What changed maturity from 14 to 20 December. Click a name for the source."
+  moves={[
+    { what: 'Metric start timestamps (specification)', from: 'development', to: 'stable', date: '2026-12-18', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5390', note: 'spec 1.64.0' },
+    { what: 'Prometheus exporter: pull metric exporter section', from: 'development', to: 'stable', date: '2026-12-18', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5413', note: 'spec 1.64.0' },
+    { what: 'Exponential histogram to Prometheus native histogram', from: 'development', to: 'stable', date: '2026-12-18', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5272', note: 'spec 1.64.0' },
+    { what: 'Reserved attributes in semantic conventions', from: 'development', to: 'stable', date: '2026-12-18', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5434', note: 'spec 1.64.0' },
+    { what: 'Zipkin exporter specification', from: 'deprecated', to: 'removed', date: '2026-12-18', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5514', note: 'spec 1.64.0; send OTLP' },
+  ]}
+/>
+
+<Item id="spec-1-64" title="Specification 1.64.0 removes the Zipkin exporter and marks four sections stable" label="breaking" date="2026-12-18"
+  why="A removal from the specification is the signal SDKs act on: .NET dropped its Zipkin exporter package the same week. The stable Prometheus sections mean the way SDKs expose metrics for scraping, and how exponential histograms become native histograms, will no longer change under you."
+  todo="If any service still exports with a Zipkin exporter or sets `OTEL_EXPORTER_ZIPKIN_*`, plan the move to OTLP now; the migration guide is linked below. Nothing else to change."
+  sources={[
+    { label: 'Specification v1.64.0', href: 'https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.64.0' },
+    { label: 'PR #5514: remove the Zipkin exporter', href: 'https://github.com/open-telemetry/opentelemetry-specification/pull/5514' },
+    { label: 'OTel blog: deprecating Zipkin exporters', href: 'https://opentelemetry.io/blog/2025/deprecating-zipkin-exporters/' },
+  ]}
+  deeper={[{ label: 'The math of percentiles and histograms', href: '/blog/math-percentiles-and-histograms/' }]}>
+
+Released 18 December. The Zipkin exporter section, with its span mapping and environment
+variables, is removed. Four parts become stable: metric start timestamps, the pull exporter section
+of the Prometheus exporter, the mapping from exponential histograms to Prometheus native
+histograms, and the reserved attributes. The release also recommends that histograms discard
+non-finite measurements, adds a span `Type` field in development, and merges a proposal that names
+zstd as an OTLP compression codec. The SDK maintenance rule we
+[reported last week](/newsletter/2026-12-15/#spec-notes) is part of it.
+
+</Item>
+
+<Item id="semconv-1-46" title="Semantic conventions 1.46.0 renames Kubernetes volume and FaaS attributes" label="breaking" date="2026-12-14"
+  why="None of the renamed attributes was stable, but they are in use: `k8s.volume.*` is on the pod volume metrics, and `faas.coldstart` is what serverless instrumentations set. Dashboards and alerts that filter on them will go quiet when your Collector or SDK picks up the new names."
+  todo="Search queries, dashboards and alerts for `k8s.volume.name`, `k8s.volume.type`, `k8s.hpa.scaletargetref.`, `faas.coldstart` and `faas.instance`, and prepare them to accept both old and new names. Nothing changes until the components you run adopt 1.46.0."
+  sources={[{ label: 'Semantic conventions v1.46.0', href: 'https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.46.0' }]}
+  deeper={[{ label: 'Kubernetes observability without a vendor, part 3: dashboards', href: '/blog/k8s-without-a-vendor-3-dashboards/' }]}>
+
+Released 14 December, a day after last week's window closed.
+
+- **Kubernetes:** `k8s.volume.name` and `k8s.volume.type` become `k8s.pod.volume.name` and `k8s.pod.volume.type`; `k8s.hpa.scaletargetref.*` becomes `k8s.hpa.scale_target_ref.*`. The old names are deprecated.
+- **FaaS:** `faas.coldstart` is now `faas.invocation.cold_start`, and `faas.instance` is `faas.instance.id`.
+- **Entities:** the `cloud`, `faas`, `heroku`, `aws.eks`, `browser` and `device` entities are removed or replaced; the attributes stay in the registry.
+- **Stable:** `service.criticality` with its four values, and the `QUERY` value of `http.request.method`.
+- **New:** Linux pressure stall (PSI) metrics for CPU, memory, IO and IRQ, `go.mutex.wait.time`, and shared guidance on bucket boundaries for duration histograms.
+
+</Item>
+
+<Item id="dotnet-1-22" title=".NET 1.22.0 has five breaking changes" label="breaking" date="2026-12-14"
+  why="Two of them change behaviour without a compile error. Baggage set inside an awaited method no longer reaches the caller, and the simple OTLP processor no longer blocks until the export is done, so a process that exits right after its last span can lose it."
+  todo="Before upgrading: replace `OpenTelemetry.Exporter.Zipkin` with `AddOtlpExporter()`. Where a method sets baggage and the caller reads it after `await`, return the baggage and assign `Baggage.Current` in the caller. If you use `ExportProcessorType.Simple` with OTLP in tests or short-lived jobs, call `ForceFlush()` and check its result. If you use the experimental disk retry on Linux or macOS, move it out of `/tmp` to a private directory."
+  sources={[
+    { label: '.NET release notes 1.22.0', href: 'https://github.com/open-telemetry/opentelemetry-dotnet/blob/main/RELEASENOTES.md#1220' },
+    { label: 'core-1.22.0', href: 'https://github.com/open-telemetry/opentelemetry-dotnet/releases/tag/core-1.22.0' },
+    { label: '.NET automatic instrumentation v1.21.0', href: 'https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/tag/v1.21.0' },
+  ]}>
+
+Released 14 December. The Zipkin exporter package is removed. `Baggage.Current` flows into child
+execution contexts as a snapshot, with an AppContext switch that restores the old flow for now.
+OTLP's simple processor exports spans and log records from its own thread, through a queue of 2,048
+items that drops new items when full. The disk retry refuses group- or world-writable directories,
+and the exporter's `HttpClient` no longer handles cookies. Oversized metric batches are now split
+to fit the request size limit. Automatic instrumentation 1.21.0 followed on 18 December on top of
+1.22.0; its file-based configuration now defaults the exemplar filter to `trace_based`.
+
+</Item>
+
+<Item id="js-3-2" title="OpenTelemetry JS 3.2.0 and 2.12.2 put limits on incoming headers" label="release" date="2026-12-16"
+  why="A service that accepts trace headers from the internet parses whatever a caller sends. These releases bound that work, and the same fixes were backported to the 2.x line, which is a sign you should take them on either line."
+  todo="Upgrade to 3.2.0, or 2.12.2 if you are on 2.x. If you send attribute values nested deeper than 64 levels, they now arrive as `null`. On Python, take 1.46.2 if you use `grpcs` endpoints or still call the deprecated `opentelemetry._logs.get_logger`."
+  sources={[
+    { label: 'OpenTelemetry JS v3.2.0', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.2.0' },
+    { label: 'OpenTelemetry JS v2.12.2', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/v2.12.2' },
+    { label: 'experimental v0.303.0', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental%2Fv0.303.0' },
+    { label: 'Python v1.46.2', href: 'https://github.com/open-telemetry/opentelemetry-python/releases/tag/v1.46.2' },
+    { label: 'Java v1.69.1', href: 'https://github.com/open-telemetry/opentelemetry-java/releases/tag/v1.69.1' },
+  ]}
+  deeper={[{ label: 'Browser SIG, 17 December 2026: what 3.2.0 means for a browser bundle', href: '/blog/otel-browser-sig-2026-12-17/' }]}>
+
+Released 16 December. An incoming `traceparent` longer than 256 characters or `tracestate` longer
+than 2048 is rejected when parsed, every entry of a `baggage` header counts against its limits, and
+the B3 propagator only accepts a header that is valid as a whole. `shutdown()` and `forceFlush()`
+wait for every processor and reader. In experimental 0.303.0, an omitted `otlp_grpc` endpoint in
+declarative configuration defaults to `http://localhost:4317` and no longer falls back to the
+environment variables. Two patch releases on 17 December: Python 1.46.2 bounds baggage header
+scanning and makes the gRPC exporter fail closed on `grpcs` endpoints and missing certificate
+files, and Java 1.69.1 fixes a livelock when recording to delta instruments during collection.
+
+</Item>
+
+<Item id="transform-v1-post" title="The transform processor's v1 promise, in the Collector SIG's words" label="stable" date="2026-12-15"
+  why="Last week's release notes said stable. This post says what that covers: every configuration field, both ways of writing statements, and the processor's own functions are frozen for all of 1.x."
+  todo="Nothing to change. Both statement styles keep working; the post recommends the explicit `context` style for new configuration, because that is the one planned to survive a later v2."
+  sources={[{ label: 'OTel blog: Transform processor reaches v1', href: 'https://opentelemetry.io/blog/2026/transform-processor-v1/' }]}
+  deeper={[
+    { label: 'The o11y radar #6: the transform processor is stable', href: '/newsletter/2026-12-15/#transform-stable' },
+    { label: 'OTTL v1, hands-on', href: '/blog/ottl-v1-hands-on/' },
+  ]}>
+
+Published 15 December by Tyler Helmuth for the Collector SIG. Options can be added in a minor
+release, but none will be removed, renamed or change meaning. New processor functions start behind
+the `processor.transform.enableExperimentalFunctions` feature gate and must spend at least two
+minor releases there; today the gate unlocks nothing. The Go API for building a transform processor
+with your own functions is covered too.
+
+</Item>
+
+## Release radar
+
+<ReleaseRadar
+  from="2026-12-13"
+  to="2026-12-21"
+  caption="Dates are GitHub release dates (UTC). Outlined dots are majors, stable promotions, security fixes or breaking changes."
+  releases={[
+    { area: 'Conventions', project: 'semantic-conventions', version: 'v1.46.0', date: '2026-12-14', kind: 'breaking', change: 'Renames Kubernetes volume and FaaS attributes. See [above](#semconv-1-46).', href: 'https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.46.0' },
+    { area: '.NET', project: 'opentelemetry-dotnet', version: '1.22.0', date: '2026-12-14', kind: 'breaking', change: 'Zipkin exporter removed, baggage flows as a snapshot. See [above](#dotnet-1-22).', href: 'https://github.com/open-telemetry/opentelemetry-dotnet/releases/tag/core-1.22.0' },
+    { area: 'Ruby', project: 'opentelemetry-ruby metrics SDK', version: 'v0.24.0', date: '2026-12-16', kind: 'breaking', change: 'Metric readers return a collection result; cardinality limits can be set per instrument kind.', href: 'https://github.com/open-telemetry/opentelemetry-ruby/releases/tag/opentelemetry-metrics-sdk%2Fv0.24.0' },
+    { area: 'JavaScript', project: 'opentelemetry-js', version: 'v3.2.0', date: '2026-12-16', change: 'Limits on incoming trace and baggage headers; also in 2.12.2. See [above](#js-3-2).', href: 'https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.2.0' },
+    { area: 'Browser', project: 'js-contrib browser-navigation', version: 'v0.21.0', date: '2026-12-16', change: 'The first navigation event now goes through `sanitizeUrl`. See [below](#client-side-week).', href: 'https://github.com/open-telemetry/opentelemetry-js-contrib/releases/tag/instrumentation-browser-navigation-v0.21.0' },
+    { area: 'Java', project: 'opentelemetry-java', version: 'v1.69.1', date: '2026-12-17', change: 'Fixes a livelock in delta instruments and class loading of declarative config providers.', href: 'https://github.com/open-telemetry/opentelemetry-java/releases/tag/v1.69.1' },
+    { area: 'Python', project: 'opentelemetry-python', version: 'v1.46.2', date: '2026-12-17', change: 'gRPC exporter fails closed on `grpcs` endpoints and missing certificates.', href: 'https://github.com/open-telemetry/opentelemetry-python/releases/tag/v1.46.2' },
+    { area: 'Spec', project: 'specification', version: 'v1.64.0', date: '2026-12-18', kind: 'breaking', change: 'Zipkin exporter removed; four sections stable. See [above](#spec-1-64).', href: 'https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.64.0' },
+    { area: '.NET', project: 'dotnet-instrumentation', version: 'v1.21.0', date: '2026-12-18', change: 'Built on 1.22.0; exemplar filter defaults to `trace_based` in file configuration.', href: 'https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/tag/v1.21.0' },
+  ]}
+/>
+
+No releases in the window from the Collector, OTLP, the browser repository, Go, the Java agent, the
+operator, Android or Swift.
+
+## Client-side and RUM
+
+<Item id="client-side-week" title="Core conventions deprecate the client-side groups; the classic packages get fixes" label="deprecation" date="2026-12-14"
+  why="The definitions of `app`, `session`, `browser` and `device` now have one home, the client-side registry. And if you still run the classic browser packages, one fix closes a gap in URL redaction."
+  todo="If you generate code or checks from the core registry, read these four groups from `semantic-conventions-client-side`. If you rely on `sanitizeUrl` in `instrumentation-browser-navigation` to keep tokens out of URLs, upgrade to 0.21.0: before it, the first event of each page load skipped the function."
+  sources={[
+    { label: 'Semantic conventions v1.46.0', href: 'https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.46.0' },
+    { label: 'instrumentation-browser-navigation v0.21.0', href: 'https://github.com/open-telemetry/opentelemetry-js-contrib/releases/tag/instrumentation-browser-navigation-v0.21.0' },
+    { label: 'js-contrib PR #3967: sanitize the initial navigation', href: 'https://github.com/open-telemetry/opentelemetry-js-contrib/pull/3967' },
+    { label: 'opentelemetry-browser issue #621: when should a fetch span end?', href: 'https://github.com/open-telemetry/opentelemetry-browser/issues/621' },
+  ]}
+  deeper={[{ label: 'Browser SIG, 17 December 2026 (part 10)', href: '/blog/otel-browser-sig-2026-12-17/' }]}>
+
+Semantic conventions 1.46.0 (14 December) deprecates the `app`, `session`, `browser` and `device`
+conventions in core in favour of the client-side registry; the names themselves do not change. The
+browser repository had no release. The classic packages in js-contrib did, on 16 December, and
+`instrumentation-browser-navigation` 0.21.0 now applies `sanitizeUrl` to the navigation it emits
+when it is created. An issue opened the same day asks whether a fetch span should end when the last
+byte arrives or when JavaScript finishes reading the body; it is open and nothing is decided.
+
+</Item>
+
+## Vendors
+
+Only what each company announced itself, in our words. Nothing here is an endorsement.
+
+<Item id="vendors-week" title="Datadog, New Relic, Grafana, Dynatrace and Dash0" label="vendor" date="2026-12-17"
+  why="Two vendors announced the same shape in one week: the telemetry stays in the customer's cloud account and region, and the vendor's product queries it there. If data residency is why you run your own stack, that option now exists in more products."
+  todo="Nothing to do unless you use these products."
+  sources={[
+    { label: 'Datadog: BYOC for APM', href: 'https://www.datadoghq.com/blog/datadog-byoc-for-apm/' },
+    { label: 'New Relic: Federated Logs', href: 'https://newrelic.com/blog/news/federated-logs-data-residency' },
+    { label: 'Grafana: Assistant built-in skills', href: 'https://grafana.com/blog/grafana-assistant-s-new-built-in-skills-reduce-the-context-switching-to-better-fit-how-you-work/' },
+    { label: 'Dynatrace: Sankey diagram in OpenPipeline', href: 'https://www.dynatrace.com/news/blog/understand-how-your-data-flows-through-dynatrace-with-a-sankey-diagram-in-openpipeline/' },
+    { label: 'Dash0: operator in the OpenShift catalog', href: 'https://dash0.com/blog/monitor-red-hat-openshift-with-dash0-straight-from-the-software-catalog' },
+  ]}>
+
+- **Datadog** (17 December): Bring Your Own Cloud for APM is in preview. Spans are processed and stored in object storage in the customer's cloud account and region; the APM interface stays in Datadog's service.
+- **New Relic** (15 December): Federated Logs is generally available. Logs are transformed, routed and stored in the customer's cloud account and region, and queried there alongside other telemetry.
+- **Grafana** (16 December): Grafana Assistant replaces its separate modes with four built-in skills that it loads as a task needs them.
+- **Dynatrace** (18 December): OpenPipeline shows a Sankey diagram of how records move from ingest sources through routes and pipelines to storage buckets.
+- **Dash0** (16 December): from version 0.163.0, its Kubernetes operator is in the community catalog of Red Hat OpenShift 4.13 and later.
+
+</Item>
+
+## Community and events
+
+Nothing new in the window. KubeCon + CloudNativeCon Europe and Observability Day keep the dates in
+[last week's issue](/newsletter/2026-12-15/#events-dates), and FOSDEM's
+[schedule](https://fosdem.org/2027/schedule/) still lists the Monitoring and Observability room as
+not scheduled.
+
+## Reading list
+
+Posts from the window that taught us something, summarised in our words.
+
+<Item id="read-collector-layouts" title="Three Collector layouts, nine runs, and the setting that saved the storage" label="read" date="2026-12-15"
+  why="A vendor's lab on its own back end, with a notebook to reproduce it. The first finding carries anywhere: how often you collect matters more than where you put a gateway."
+  sources={[{ label: 'Jeffrey Rengifo, Elastic Observability Labs', href: 'https://www.elastic.co/observability-labs/blog/opentelemetry-collector-storage-cost-kubernetes' }]}
+  deeper={[{ label: 'Kubernetes observability without a vendor, part 2: the collectors', href: '/blog/k8s-without-a-vendor-2-collectors/' }]}>
+
+On a 20-node Kubernetes cluster, reading host and pod metrics every 30 seconds instead of every 10
+cut storage by 55% to 59% in all three layouts. A gateway between the node collectors and the back
+end changed nothing on its own, and filtering in that gateway saved 22% to 25%.
+
+</Item>
+
+<Item id="read-shared-signals" title="Reliability and security share more signals than we think" label="read" date="2026-12-17"
+  why="It names the measurements worth having before the incident: accepted and completed jobs, authorization outcomes, queue age, each with a small fixed set of attributes."
+  sources={[{ label: 'anarwal, OpenTelemetry blog', href: 'https://opentelemetry.io/blog/2026/reliability-and-security-share-more-signals/' }]}
+  deeper={[{ label: 'End-to-end observability, part 2: queues', href: '/blog/e2e-observability-2-queues/' }]}>
+
+A growing queue is a capacity problem to one team and possible abuse to another, and the queue
+length cannot say which. The post walks through one report service and shows how metrics, traces
+and logs let both teams record what changed first and test explanations second.
+
+</Item>
+
+<Item id="read-beats-receivers" title="Beats as OpenTelemetry receivers: one memory budget" label="read" date="2026-12-17"
+  why="Worth reading if you write Collector components: it is a worked example of bounding memory across many receivers in one process."
+  sources={[{ label: 'Blake Rouse, Elastic Observability Labs', href: 'https://www.elastic.co/observability-labs/blog/beats-opentelemetry-receivers-zero-allocation-queue' }]}>
+
+Elastic Agent runs its Beats as receivers inside one Collector, and all of them publish into one
+shared pool of fixed-size slots, so a host has a single budget for buffered events. Each receiver
+keeps its own queue over the pool, so an output that stalls holds up only its own events.
+
+</Item>
+
+<Item id="read-spring-boot" title="Spring Boot 4: two OpenTelemetry starters with nearly the same name" label="read" date="2026-12-17"
+  why="Mixing the properties of the two starters is an easy way to get an empty dashboard, and the names do not tell you which is which."
+  sources={[{ label: 'Aditya Reddy, CNCF blog', href: 'https://www.cncf.io/blog/2026/12/17/instrumenting-spring-boot-4-with-the-opentelemetry-starter-and-micrometer/' }]}>
+
+Spring ships `spring-boot-starter-opentelemetry` and the OpenTelemetry community maintains
+`opentelemetry-spring-boot-starter`; both export OTLP but wire instrumentation and properties
+differently. The post picks one path per example, and reminds you to check metric names, units and
+parent spans during a migration even when data is arriving.
+
+</Item>
+
+## From ouo11y
+
+<Item id="ours" title="Our week" label="ours" date="2026-12-18"
+  why="We write the hands-on version of what this newsletter reports."
+  sources={[{ label: 'Browser SIG, 17 December 2026', href: '/blog/otel-browser-sig-2026-12-17/' }]}>
+
+Part 10 of [OpenTelemetry in the browser](/blog/series/opentelemetry-in-the-browser/) covers the
+Browser SIG meeting of 17 December, the fetch hook change in browser-instrumentation 0.15.0 with a
+test we ran, and what OpenTelemetry JS 3.2.0 adds to a browser bundle.
+
+</Item>
+
+Seen something we should cover next week, or a mistake? Write to
+[news@ouo11y.com](mailto:news@ouo11y.com).
