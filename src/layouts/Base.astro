@@ -1,9 +1,12 @@
 ---
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource-variable/martian-mono/wdth.css';
 import '../styles/global.css';
+import Wordmark from '../components/Wordmark.astro';
 import { site } from '../lib/site';
 
 interface Props { title?: string; description?: string; }
-const { title, description = 'ouo11y is open-source, OpenTelemetry-native observability for web and mobile: sessions, errors, traces and replay, joined to your backend, on infrastructure you control.' } = Astro.props;
+const { title, description = 'ouo11y is open-source observability for web and mobile apps, built on OpenTelemetry. It runs beside the tools you have, on servers you choose. Our principles, how to check them, and what is not finished.' } = Astro.props;
 const fullTitle = title ? `${title} · ouo11y` : `ouo11y · ${site.tagline}`;
 const path = Astro.url.pathname;
 const nav = [
@@ -28,8 +31,8 @@ const current = (href: string) => (href.startsWith('/') && path.startsWith(href)
   <meta property="og:description" content={description}>
   <meta property="og:type" content="website">
   <meta property="og:url" content={new URL(path, Astro.site)}>
-  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1f1e1c" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f1f3ea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1d19" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="alternate" type="application/rss+xml" title="ouo11y blog" href="/blog/rss.xml">
   <link rel="alternate" type="application/rss+xml" title="ouo11y newsletter" href="/newsletter/rss.xml">
@@ -38,7 +41,7 @@ const current = (href: string) => (href.startsWith('/') && path.startsWith(href)
 <body>
   <nav class="top" aria-label="Main">
     <div class="wrap">
-      <a class="brand" href="/"><img src="/logo.svg" alt="">ouo11y</a>
+      <a class="brand" href="/" aria-label="ouo11y home"><Wordmark /></a>
       <ul class="desktop">
         {nav.map((n) => <li><a href={n.href} aria-current={current(n.href)}>{n.label}</a></li>)}
       </ul>
@@ -83,6 +86,7 @@ const current = (href: string) => (href.startsWith('/') && path.startsWith(href)
         </ul>
       </div>
     </div>
+    <div class="wrap legal">Grafana, Loki, Tempo and Mimir™ are trademarks of Grafana Labs. ouo11y is not affiliated with, endorsed or sponsored by Grafana Labs.</div>
   </footer>
 </body>
 </html>

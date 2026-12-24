@@ -1,221 +1,242 @@
 ---
 import Base from '../layouts/Base.astro';
-import PostList from '../components/PostList.astro';
-import { listPosts, site } from '../lib/site';
+import { fmtDate, listPosts, site, type Section } from '../lib/site';
+import { checked, states, status, type State } from '../data/status';
 
-const [blog, newsletter, announcements] = await Promise.all([
-  listPosts('blog'), listPosts('newsletter'), listPosts('announcements'),
-]);
+const names: Section[] = ['announcements', 'blog', 'newsletter'];
+const latest = await Promise.all(names.map(async (section) => ({ section, post: (await listPosts(section))[0] })));
+const cloud = site.cloud || `mailto:${site.email.hello}?subject=ouo11y%20Cloud%20preview`;
+const runIt = `${site.repo}#quickstart`;
+
+// Each choice says what you get, and `note` says what you should know before you pick it.
+const terms = [
+  {
+    id: 'collect', label: 'Collect with',
+    options: [
+      { label: 'The SDK you have', text: 'Your app sends to a new address. The bridge passes every event on to your current vendor unchanged, then reads a copy.', note: 'Today this covers Sentry’s React Native SDK on iOS. PostHog and Datadog are being built.' },
+      { label: 'Our SDK', text: 'One package records sessions, errors, traced requests and replay, with text and inputs masked.', note: 'Released for browsers and React Native.' },
+      { label: 'Plain OpenTelemetry', text: 'Send from any OpenTelemetry SDK. We publish the list of fields we read.', note: 'You write the session and replay code yourself.' },
+    ],
+  },
+  {
+    id: 'run', label: 'Run it on',
+    options: [
+      { label: 'Your servers', text: 'One Compose file, on a machine you own, in the country you need. Your users’ data never comes to us.', note: 'You look after the machine, or pay us to.' },
+      { label: 'Your cloud account', text: 'The same files in your own account and region.', note: 'Compose works today. The new Kubernetes chart is not released yet.' },
+      { label: 'Our cloud', text: 'We run it and you sign in.', note: 'Not open yet. You can ask for preview access.' },
+    ],
+  },
+  {
+    id: 'keep', label: 'Keep data for',
+    options: [
+      { label: '30 days', text: 'What the quickstart keeps logs for, until you change it.', note: 'Each kind of data has its own setting. Traces start at 14 days.' },
+      { label: 'A year', text: 'Change the setting and give it the disk. Nothing is sampled unless you ask for it.', note: 'Replay is off until you choose how many sessions to record.' },
+      { label: 'Longer', text: 'We set no upper limit.', note: 'Your storage bill does.' },
+    ],
+  },
+  {
+    id: 'look', label: 'Look at it in',
+    options: [
+      { label: 'Grafana', text: 'Logs, traces and metrics sit in Loki, Tempo and Mimir, so Grafana reads them without a plugin from us.', note: 'Grafana alone does not play replays.' },
+      { label: 'Your own app', text: 'Build your own screens with our Go library and React replay player. Your name, your colors, your access rules.', note: 'This is work. We do not ship a finished dashboard.' },
+    ],
+  },
+];
+
+const principles = [
+  {
+    title: 'Keep what you already have.',
+    text: 'ouo11y runs beside your current tools. Send it a copy, compare the two for as long as you like, and stop if it isn’t better.',
+    check: { href: '/docs/operate/sentry-bridge/', label: 'How the Sentry bridge passes events on' },
+    catch: 'While both run, you store the data twice. The bridge covers one vendor’s SDK so far.',
+  },
+  {
+    title: 'Our SDK is optional.',
+    text: 'Ours saves you time. It gets no private door: anything it sends, you can send with OpenTelemetry and rrweb.',
+    check: { href: '/docs/instrument/bring-your-own-otel/', label: 'The full list of fields we read' },
+    catch: 'Without our SDK you write and maintain the session logic yourself.',
+  },
+  {
+    title: 'OpenTelemetry first, our names last.',
+    text: 'Traces, logs, metrics and replay all travel in OpenTelemetry’s own protocol. Where it has no name for something yet, we use one that starts with ouo. and replace it when a standard name arrives.',
+    check: { href: '/docs/concepts/semantic-conventions/', label: 'Every ouo. name and its status' },
+    catch: 'OpenTelemetry has no standard for the contents of a replay. If you leave, your traces and logs move easily and your replays don’t.',
+  },
+  {
+    title: 'Your data stays where you put it.',
+    text: 'You pick the server, the country and how long things are kept. Text in replays is masked on the device, before anything is sent.',
+    check: { href: runIt, label: 'Run it on your own machine' },
+    catch: 'Your server means your backups and your disk space.',
+  },
+  {
+    title: 'You can read all of it.',
+    text: 'All the code is public. The SDKs, the libraries and the deploy files are Apache-2.0. The replay store is AGPL-3.0, so anyone who sells a changed version has to share the changes.',
+    check: { href: site.repo, label: 'The source on GitHub' },
+    catch: 'We are a small team and the project is young. Expect breaking changes, listed in each release.',
+  },
+  {
+    title: 'No bill per event.',
+    text: 'A busy day should not cost you more because people used your app. Run it yourself and you owe us nothing. Hire us and we agree the price before we start.',
+    check: { href: '#cost', label: 'What each way of running it costs' },
+    catch: 'Servers and people still cost money. For a very small app, a vendor’s free plan can be cheaper.',
+  },
+];
+const order: State[] = ['works', 'partly', 'building'];
 ---
 <Base>
   <header class="hero">
-    <div class="wrap" style="text-align:center">
-      <span class="pill"><span class="dot"></span>Open source · OpenTelemetry-native · self-hosted</span>
-      <h1 style="max-width:860px;margin-inline:auto">No vendor should tell you <em>how to observe</em> your own system.</h1>
-      <p class="lede" style="margin:0 auto 32px">ouo11y is Open Unified Observability: real user sessions, errors, crashes, traces and replay from web and mobile, joined to your backend in one place. Built on OpenTelemetry, open source, and yours to change.</p>
-      <div class="ctas" style="justify-content:center">
-        <a class="btn primary" href="/docs/start/two-paths/">Get started</a>
-        <a class="btn" href="/docs/start/principles/">Read our principles →</a>
+    <div class="wrap">
+      <h1>No vendor should tell you how to observe your system.</h1>
+      <div class="intro">
+        <p class="lede">ouo11y is open-source observability for web and mobile apps. It connects what a person did in your app to what your servers did about it. You choose how data is collected, where it lives and who runs it.</p>
+        <div class="ctas">
+          <a class="btn primary" href="#principles">Read our principles</a>
+          <a class="btn" href={runIt}>Run it yourself</a>
+        </div>
       </div>
-      <p class="meta" style="margin-top:20px"><b>ouo11y</b> · say "oh-you-oh-eleven-why", or just "ouo"</p>
     </div>
+    <svg class="lanes" viewBox="0 0 1440 250" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="Your app sends the same data down two lanes: one to the stack you have, one to ouo11y.">
+      <path class="lane have" d="M-20 118 H560 C760 118 760 62 960 62 H1100"/>
+      <path class="lane ouo" d="M-20 146 H560 C760 146 760 190 960 190 H1100"/>
+      <path class="pulse" d="M-20 118 H560 C760 118 760 62 960 62 H1100"/>
+      <path class="pulse on-lime" d="M-20 146 H560 C760 146 760 190 960 190 H1100"/>
+      <rect class="block have" x="1080" y="20" width="270" height="84" rx="4"/>
+      <text class="have" x="1215" y="69">The stack you have</text>
+      <rect class="block ouo" x="1080" y="148" width="270" height="84" rx="4"/>
+      <text class="ouo" x="1215" y="197">ouo11y</text>
+    </svg>
   </header>
 
-  <section class="alt" id="principles">
-    <div class="wrap">
-      <p class="eyebrow">What we stand for</p>
-      <h2>Six promises, written down.</h2>
-      <p class="section-lede">These are the rules we build by. If ouo11y ever breaks one of them, it is a bug: <a href={`${site.github}`}>tell us on GitHub</a>.</p>
-      <div class="grid">
-        <div class="card">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></div>
-          <h3>Open source</h3>
-          <p>SDKs, libraries, collector and deploy files are Apache-2.0; the replay store is AGPL-3.0. Read it, run it, fork it.</p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></div>
-          <h3>OpenTelemetry compliant</h3>
-          <p>Every signal is OTLP with OTel semantic conventions. No proprietary wire format, no private agent. Leaving ouo11y loses neither your data nor your instrumentation.</p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></div>
-          <h3>End-to-end, unified</h3>
-          <p>One dashboard for the whole story: the tap, the request, the backend spans, the log line and the replay of what the user saw.</p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></div>
-          <h3>Everything customizable</h3>
-          <p>Your collector pipeline, your storage, your dashboards, your sampling, your retention. Defaults that work, and no knob we hide from you.</p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
-          <h3>Our SDK is optional</h3>
-          <p>Use <code>@ouo11y/browser</code> to start in five minutes, or instrument with plain OpenTelemetry and rrweb. ouo11y reads both the same way.</p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 6l6 6-6 6"/><path d="M20 4v16"/></svg></div>
-          <h3><code>ouo.*</code> is temporary</h3>
-          <p>Where OTel has no convention yet, we use an <code>ouo.</code> prefix. When OTel defines one, we move to it and say so in the changelog.</p>
-        </div>
+  <section id="what">
+    <div class="wrap what">
+      <div>
+        <h2>What it is</h2>
+        <ul class="plain">
+          <li><b>SDKs</b> that record sessions, errors, requests and masked replays in web and mobile apps.</li>
+          <li><b>A collector</b>, built from OpenTelemetry’s, that can also read what another vendor’s SDK sends.</li>
+          <li><b>Muninn</b>, a store for session replays. Everything else goes to Loki, Tempo and Mimir.</li>
+          <li><b>Libraries</b> in Go and React for building your own screens.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>What it isn’t</h2>
+        <ul class="plain">
+          <li><b>A new format.</b> The data is OpenTelemetry, so other tools can read it.</li>
+          <li><b>A finished dashboard.</b> You use Grafana, or build screens that fit your team.</li>
+          <li><b>A big switch.</b> Nothing you run today has to be turned off first.</li>
+          <li><b>Done.</b> Some parts are half built. <a href="#status">We list them below.</a></li>
+        </ul>
       </div>
     </div>
   </section>
 
-  <section id="story">
+  <section class="terms" id="terms">
     <div class="wrap">
-      <p class="eyebrow">One dashboard, the whole story</p>
-      <h2>From a user's tap to the database, and back.</h2>
-      <p class="section-lede">Most tools show you a chart per team. ouo11y shows you what happened to one person: W3C Trace Context joins browser and mobile spans to your backend spans, and every signal carries the same <code>session.id</code>.</p>
-      <div class="card" style="padding:24px;box-shadow:var(--shadow)" aria-label="Data flow: apps send OTLP to the collector, which writes events and logs to Loki, traces to Tempo, metrics to Mimir and replay chunks to Muninn; Grafana reads all four.">
-        <svg viewBox="0 0 960 250" role="img" class="flow" style="width:100%;height:auto;display:block">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="var(--ink-3)"/>
-            </marker>
-          </defs>
-          <rect class="box" x="10" y="20" width="170" height="54" rx="10"/>
-          <text x="26" y="44">Web app</text><text class="sub" x="26" y="61">our SDK or plain OTel</text>
-          <rect class="box" x="10" y="98" width="170" height="54" rx="10"/>
-          <text x="26" y="122">Mobile app</text><text class="sub" x="26" y="139">React Native · iOS</text>
-          <rect class="box" x="10" y="176" width="170" height="54" rx="10"/>
-          <text x="26" y="200">Your backend</text><text class="sub" x="26" y="217">any OTel SDK</text>
-          <rect class="box hl" x="260" y="80" width="190" height="90" rx="12"/>
-          <text x="280" y="114">OTel Collector</text>
-          <text class="sub" x="280" y="133">ouo11y distribution</text>
-          <text class="sub" x="280" y="150">or your own build</text>
-          <rect class="box" x="530" y="8" width="150" height="46" rx="10"/>
-          <text x="546" y="28">Loki</text><text class="sub" x="546" y="44">events · logs</text>
-          <rect class="box" x="530" y="68" width="150" height="46" rx="10"/>
-          <text x="546" y="88">Tempo</text><text class="sub" x="546" y="104">traces</text>
-          <rect class="box" x="530" y="128" width="150" height="46" rx="10"/>
-          <text x="546" y="148">Mimir</text><text class="sub" x="546" y="164">metrics</text>
-          <rect class="box" x="530" y="188" width="150" height="46" rx="10"/>
-          <text x="546" y="208">Muninn</text><text class="sub" x="546" y="224">replay chunks</text>
-          <rect class="box hl" x="750" y="70" width="200" height="110" rx="12"/>
-          <text x="766" y="102">Grafana</text>
-          <text class="sub" x="766" y="122">Explore, or your own app</text>
-          <text class="sub" x="766" y="139">on ouo-go and @ouo11y/kit:</text>
-          <text class="sub" x="766" y="156">timeline · traces · replay</text>
-          <path class="edge live" d="M180,47 C220,47 220,105 258,105"/>
-          <path class="edge live" d="M180,125 L258,125"/>
-          <path class="edge live" d="M180,203 C220,203 220,145 258,145"/>
-          <path class="edge" d="M450,100 C490,100 490,31 528,31"/>
-          <path class="edge" d="M450,115 C490,115 490,91 528,91"/>
-          <path class="edge" d="M450,135 C490,135 490,151 528,151"/>
-          <path class="edge" d="M450,150 C490,150 490,211 528,211"/>
-          <path class="edge" d="M680,31 C715,31 715,95 748,95"/>
-          <path class="edge" d="M680,91 C715,91 715,115 748,115"/>
-          <path class="edge" d="M680,151 C715,151 715,135 748,135"/>
-          <path class="edge" d="M680,211 C715,211 715,155 748,155"/>
-        </svg>
-      </div>
-      <div class="grid" style="margin-top:16px">
-        <div class="card"><h3>What did the user see?</h3><p>Session replay that seeks to the moment of the error, with inputs masked by default.</p></div>
-        <div class="card"><h3>Why was it slow?</h3><p>The browser's fetch span is the root of the backend trace, so a slow checkout opens straight into the slow query.</p></div>
-        <div class="card"><h3>Is this release healthy?</h3><p>Healthy, errored and crashed sessions per platform and version, minutes after you ship.</p></div>
+      <h2>Observability, on your terms</h2>
+      <p class="section-lede">Four decisions, and all of them are yours. Pick an answer to see what you get and what to know first.</p>
+      <form>
+        {terms.map((t) => (
+          <fieldset>
+            <legend>{t.label}</legend>
+            <div class="chips">
+              {t.options.map((o, i) => (
+                <label><input type="radio" name={t.id} value={i} checked={i === 0} /><span>{o.label}</span></label>
+              ))}
+            </div>
+            <div class="answers" aria-live="polite">
+              {t.options.map((o, i) => (
+                <p data-i={i}>{o.text} <span>{o.note}</span></p>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      </form>
+    </div>
+  </section>
+
+  <section id="principles">
+    <div class="wrap">
+      <h2>What we stand for, and the catch</h2>
+      <p class="section-lede">Every principle costs something, so we wrote that down too. If we break one, <a href={`mailto:${site.email.hello}`}>tell us</a> and we’ll treat it as a bug.</p>
+      <ol class="principles">
+        {principles.map((p) => (
+          <li>
+            <h3>{p.title}</h3>
+            <div>
+              <p>{p.text}</p>
+              <p class="catch"><b>The catch</b> {p.catch}</p>
+              <p class="check"><a href={p.check.href}>{p.check.label}</a></p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="alt" id="status">
+    <div class="wrap">
+      <h2>What works today</h2>
+      <p class="section-lede">Checked against the code on {checked}. We’d rather you find the gaps here than after a week of setup.</p>
+      <div class="status">
+        {order.map((s) => (
+          <div class={s}>
+            <h3><i aria-hidden="true"></i>{states[s]}</h3>
+            <dl>
+              {status.filter((r) => r.state === s).map((r) => (<div><dt>{r.name}</dt><dd>{r.note}</dd></div>))}
+            </dl>
+          </div>
+        ))}
       </div>
     </div>
   </section>
 
-  <section class="alt" id="paths">
+  <section id="cost">
     <div class="wrap">
-      <p class="eyebrow">Your instrumentation, your call</p>
-      <h2>Use our SDK, or don't.</h2>
-      <p class="section-lede">ouo11y reads OpenTelemetry. Our SDK is a shortcut, not a requirement: anything that sends the same OTLP signals gets the same sessions, traces and replays.</p>
-      <div class="grid two">
+      <h2>Who runs it, and what you pay for</h2>
+      <p class="section-lede">None of these charges you per event.</p>
+      <div class="ways">
         <div>
-          <h3 style="margin:0 0 6px">The shortcut: <code>@ouo11y/browser</code></h3>
-          <p class="meta" style="margin:0 0 12px">Five minutes. Sessions, errors, Web Vitals, fetch tracing and replay, with the conventions already right.</p>
-          <pre class="code"><span class="k">import</span> {'{'} init {'}'} <span class="k">from</span> <span class="s">"@ouo11y/browser"</span>;
-
-<span class="f">init</span>({'{'}
-  endpoint: <span class="s">"https://otel.example.com"</span>,
-  projectId: <span class="s">"web-store"</span>,
-  projectToken: <span class="s">"pt_..."</span>,
-  serviceName: <span class="s">"web-store"</span>,
-  serviceVersion: <span class="s">"1.4.2"</span>,
-  replay: {'{'} sessionRate: <span class="s">0.1</span> {'}'},
-{'}'});</pre>
-          <p style="margin-top:12px"><a href="/docs/instrument/ouo-sdk/">Use the SDK →</a></p>
+          <h3>You run it</h3>
+          <p>Free. You pay for your servers and your team’s time.</p>
+          <a href={runIt}>Start with the Compose file</a>
         </div>
         <div>
-          <h3 style="margin:0 0 6px">Do it yourself: plain OpenTelemetry</h3>
-          <p class="meta" style="margin:0 0 12px">The OTel JS SDK, rrweb and web-vitals. Not one line of ouo code in your app.</p>
-          <pre class="code"><span class="c">// what ouo11y needs, and nothing else</span>
-resource   service.name, service.version
-every span session.id, user.id
-log events <span class="s">session.start</span> · <span class="s">exception</span>
-           <span class="s">http.request.failed</span> · <span class="s">web_vital</span>
-           <span class="s">navigation</span> · <span class="s">session.end</span>
-replay     rrweb chunks → OTLP logs, scope ouo.replay
-transport  OTLP/HTTP → collector :4318</pre>
-          <p style="margin-top:12px"><a href="/docs/instrument/bring-your-own-otel/">Read the contract →</a></p>
+          <h3>We run it for you</h3>
+          <p>On your servers or in your cloud account. We can also train your team to take over. We agree the price first.</p>
+          <a href={`mailto:${site.email.hello}?subject=Running%20ouo11y%20for%20us`}>Tell us what you run today</a>
+        </div>
+        <div>
+          <h3>ouo11y Cloud</h3>
+          <p>We host it and you sign in. It isn’t open yet, and we haven’t published prices.</p>
+          <a href={cloud}>Ask for preview access</a>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="semconv">
-    <div class="wrap split">
-      <div>
-        <p class="eyebrow">OTel first, ouo second</p>
-        <h2>Every <code>ouo.</code> attribute is a placeholder.</h2>
-        <p class="section-lede" style="margin-bottom:16px">You will see <code>ouo.</code> in our code and your data where OpenTelemetry has no convention yet. That prefix is a promise, not a brand: when OTel defines the attribute, or tells us how to do it the OTel way, we switch, ship both names during a migration window, and document it.</p>
-        <p><a href="/docs/concepts/semantic-conventions/">See the full list and its status →</a></p>
-      </div>
-      <div class="card" style="box-shadow:var(--shadow)">
-        <table style="width:100%;border-collapse:collapse;font-size:14px">
-          <thead><tr><th style="text-align:left;padding:6px 0;color:var(--ink-3);font-weight:600">Today</th><th style="text-align:left;padding:6px 0;color:var(--ink-3);font-weight:600">OTel status</th></tr></thead>
-          <tbody>
-            <tr><td style="padding:8px 0;border-top:1px solid var(--line)"><code>session.id</code>, <code>user.id</code></td><td style="border-top:1px solid var(--line)">already OTel</td></tr>
-            <tr><td style="padding:8px 0;border-top:1px solid var(--line)"><code>web_vital</code> event</td><td style="border-top:1px solid var(--line)"><code>browser.web_vital</code>, in development</td></tr>
-            <tr><td style="padding:8px 0;border-top:1px solid var(--line)"><code>navigation</code> event</td><td style="border-top:1px solid var(--line)">no convention yet</td></tr>
-            <tr><td style="padding:8px 0;border-top:1px solid var(--line)"><code>ouo.exception.fatal</code></td><td style="border-top:1px solid var(--line)">no convention yet</td></tr>
-            <tr><td style="padding:8px 0;border-top:1px solid var(--line)"><code>ouo.session.end_reason</code></td><td style="border-top:1px solid var(--line)">no convention yet</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section class="alt" id="open">
-    <div class="wrap split">
-      <div>
-        <p class="eyebrow">Open by design</p>
-        <h2>Run it where your data lives.</h2>
-        <p class="section-lede">Kubernetes with Helm, a single VM with Docker, or your laptop with Compose. It lands in the Grafana, Loki, Tempo and Mimir you may already run. Anything you embed in your own app is Apache-2.0.</p>
-        <div class="ctas"><a class="btn" href="/docs/start/quickstart/">Run it locally</a><a class="btn" href="/docs/operate/customize/">What you can change</a></div>
-      </div>
-      <table style="width:100%;border-collapse:collapse;font-size:14px">
-        <tr><td style="padding:12px 0;border-bottom:1px solid var(--line)">Browser, React Native and iOS SDKs</td><td style="text-align:right;border-bottom:1px solid var(--line)"><code>Apache-2.0</code></td></tr>
-        <tr><td style="padding:12px 0;border-bottom:1px solid var(--line)">Libraries for your own Grafana app: <code>ouo-go</code>, <code>@ouo11y/kit</code></td><td style="text-align:right;border-bottom:1px solid var(--line)"><code>Apache-2.0</code></td></tr>
-        <tr><td style="padding:12px 0;border-bottom:1px solid var(--line)">Collector distribution, Helm chart, deploy files</td><td style="text-align:right;border-bottom:1px solid var(--line)"><code>Apache-2.0</code></td></tr>
-        <tr><td style="padding:12px 0;border-bottom:1px solid var(--line)">Examples and guides</td><td style="text-align:right;border-bottom:1px solid var(--line)"><code>Apache-2.0</code></td></tr>
-        <tr><td style="padding:12px 0;border-bottom:1px solid var(--line)">Muninn (replay store)</td><td style="text-align:right;border-bottom:1px solid var(--line)"><code>AGPL-3.0</code></td></tr>
-      </table>
-    </div>
-  </section>
-
-  <section id="latest">
+  <section class="alt" id="latest">
     <div class="wrap">
-      <p class="eyebrow">Latest</p>
-      <h2>Know-how, news and updates.</h2>
-      <div class="grid" style="margin-top:28px">
-        <div><h3 style="margin:0 0 12px"><a href="/blog/">Blog</a></h3><PostList section="blog" entries={blog.slice(0, 2)} /></div>
-        <div><h3 style="margin:0 0 12px"><a href="/newsletter/">Newsletter</a></h3><PostList section="newsletter" entries={newsletter.slice(0, 2)} /></div>
-        <div><h3 style="margin:0 0 12px"><a href="/announcements/">Announcements</a></h3><PostList section="announcements" entries={announcements.slice(0, 2)} /></div>
-      </div>
+      <h2>Latest</h2>
+      <ul class="latest">
+        {latest.filter((l) => l.post).map(({ section, post }) => (
+          <li>
+            <a class="kind" href={`/${section}/`}>{{ announcements: 'Announcements', blog: 'Blog', newsletter: 'Newsletter' }[section]}</a>
+            <a class="title" href={`/${section}/${post.id}/`}>{post.data.title}</a>
+            <span class="meta">{fmtDate(post.data.date)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 
-  <section style="padding-top:0">
-    <div class="wrap">
-      <div class="band">
-        <h2>Talk to us.</h2>
-        <p>Questions, a pilot on your own infrastructure, or a strong opinion about OpenTelemetry: we read every email.</p>
-        <div class="ctas" style="justify-content:center">
+  <section id="contact">
+    <div class="wrap contact">
+      <h2>Tell us what we got wrong</h2>
+      <div>
+        <p>Or what would stop you from using ouo11y. We read every email.</p>
+        <div class="ctas">
           <a class="btn primary" href={`mailto:${site.email.hello}`}>{site.email.hello}</a>
-          <a class="btn" href={site.github}>ouo11y on GitHub</a>
+          <a class="btn" href={site.repo}>ouo11y on GitHub</a>
         </div>
       </div>
     </div>
@@ -223,19 +244,92 @@ transport  OTLP/HTTP → collector :4318</pre>
 </Base>
 
 <style>
-  .hero { padding: 88px 0 64px; }
-  .flow text { font: 600 13px ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
-  .flow .sub { font-weight: 400; font-size: 11px; fill: var(--ink-3); }
-  .flow .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
-  .flow .box.hl { stroke: var(--accent); fill: var(--accent-soft); }
-  .flow .edge { stroke: var(--ink-3); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
-  .flow .edge.live { stroke: var(--accent); stroke-dasharray: 5 6; animation: flow 1.2s linear infinite; }
-  @keyframes flow { to { stroke-dashoffset: -11; } }
-  @media (prefers-reduced-motion: reduce) { .flow .edge.live { animation: none; } }
-  .band { text-align: center; padding: 64px 24px; border-radius: 20px; background: linear-gradient(135deg, #2b2925, #33302b 60%, #3d2e25); color: #f2efe6; }
-  .band h2 { color: #fff; }
-  .band p { color: #c9c3b5; max-width: 620px; margin: 0 auto 28px; font-size: 17px; }
-  .band .btn { background: transparent; color: #fff; border-color: rgba(242,239,230,.3); }
-  .band .btn.primary { background: #e08b6a; border-color: #e08b6a; color: #1f1e1c; }
-  @media (max-width: 860px) { .hero { padding-top: 56px; } }
+  section { scroll-margin-top: 60px; }
+  .hero { padding-top: 88px; overflow: hidden; }
+  .hero h1 { font-size: clamp(42px, 7.2vw, 88px); line-height: .98; max-width: 11.5em; margin: 0 0 36px; }
+  .intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 64px; align-items: end; }
+  .hero .lede { margin: 0; max-width: 620px; color: var(--ink-2); }
+
+  /* Two lanes, one event: the same tap goes to both. */
+  .lanes { display: block; width: 100%; height: max(250px, 17.37vw); margin-top: 40px; }
+  .lane { fill: none; stroke-width: 26; }
+  .lane.have { stroke: var(--line); }
+  .lane.ouo { stroke: var(--lime); }
+  .pulse { fill: none; stroke: var(--edge); stroke-width: 26; stroke-dasharray: 22 1400; animation: travel 5s linear infinite; }
+  .pulse.on-lime { stroke: var(--charcoal); }
+  @keyframes travel { from { stroke-dashoffset: 22; } to { stroke-dashoffset: -1400; } }
+  .block.have { fill: var(--bg-2); stroke: var(--edge); }
+  .block.ouo { fill: var(--charcoal); stroke: var(--lime); stroke-width: 2; }
+  .lanes text { font: 700 21px var(--sans); text-anchor: middle; fill: var(--ink); }
+  .lanes text.ouo { fill: var(--lime); }
+
+  .what { display: grid; grid-template-columns: 1fr 1fr; gap: 48px 80px; }
+  .plain { list-style: none; margin: 20px 0 0; padding: 0; }
+  .plain li { padding: 14px 0; border-top: 1px solid var(--line); color: var(--ink-2); }
+  .plain b { color: var(--ink); }
+  .plain a, .section-lede a, .check a, .ways a { text-decoration: underline; }
+
+  /* Charcoal in both themes. */
+  .terms { background: var(--charcoal); color: var(--chalk); border-block: 1px solid var(--line); }
+  .terms .section-lede { color: #b2baac; }
+  .terms fieldset { border: 0; border-top: 1px solid #42483d; margin: 0; padding: 24px 0; display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 16px 32px; align-items: start; min-width: 0; }
+  .terms legend { float: left; padding: 9px 0 0; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips label { position: relative; cursor: pointer; }
+  .chips input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .chips span { display: block; padding: 9px 14px; border: 1px solid #818879; border-radius: 4px; font-weight: 600; font-size: 16px; line-height: 1.4; }
+  .chips label:hover span { border-color: var(--chalk); }
+  .chips input:checked + span { background: var(--lime); border-color: var(--lime); color: var(--charcoal); }
+  .chips input:focus-visible + span { outline: 2px solid var(--lime); outline-offset: 3px; }
+  .answers { display: grid; }
+  .answers p { grid-area: 1 / 1; margin: 0; padding-top: 7px; visibility: hidden; }
+  .answers span { display: block; margin-top: 6px; color: #b2baac; font-size: 16px; }
+  fieldset:has(input[value="0"]:checked) [data-i="0"],
+  fieldset:has(input[value="1"]:checked) [data-i="1"],
+  fieldset:has(input[value="2"]:checked) [data-i="2"] { visibility: visible; }
+
+  .principles { list-style: none; margin: 0; padding: 0; }
+  .principles li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 12px 48px; padding: 36px 0; border-top: 1px solid var(--line); }
+  .principles h3 { margin: 0; font-size: clamp(24px, 2.8vw, 32px); font-weight: 720; line-height: 1.12; letter-spacing: -.03em; text-wrap: balance; }
+  .principles p { margin: 0 0 14px; font-size: 18px; }
+  .principles .catch { color: var(--ink-2); font-size: 17px; }
+  .catch b { background: var(--lime); color: var(--charcoal); padding: 2px 7px; margin-right: 5px; font-weight: 700; }
+  .principles .check { margin: 0; font-size: 17px; }
+
+  .status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+  .status h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 20px; letter-spacing: -.015em; }
+  .status i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); }
+  .works i { background: var(--ink); }
+  .partly i { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+  .status dl { margin: 0; }
+  .status dl div { padding: 14px 0; border-top: 1px solid var(--line); }
+  .status dt { font-weight: 700; }
+  .status dd { margin: 2px 0 0; color: var(--ink-2); font-size: 16px; }
+
+  .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+  .ways > div { display: flex; flex-direction: column; border-top: 2px solid var(--ink); padding-top: 18px; }
+  .ways h3 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.02em; }
+  .ways p { margin: 0 0 16px; color: var(--ink-2); flex: 1; }
+
+  .latest { list-style: none; margin: 24px 0 0; padding: 0; }
+  .latest li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 24px; align-items: baseline; padding: 16px 0; border-top: 1px solid var(--line); }
+  .latest .title { color: var(--ink); font-weight: 650; }
+
+  .contact { display: grid; grid-template-columns: 5fr 7fr; gap: 24px 48px; }
+  .contact p { margin: 0 0 22px; font-size: 18px; }
+
+  @media (max-width: 960px) {
+    .terms fieldset { grid-template-columns: minmax(0, 1fr); }
+    .terms legend { padding: 0; }
+  }
+  @media (max-width: 860px) {
+    .hero { padding-top: 48px; }
+    .intro, .what, .principles li, .status, .ways, .contact { grid-template-columns: minmax(0, 1fr); }
+    .intro { gap: 28px; }
+    .lanes { height: 170px; margin-top: 28px; }
+    .latest li { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pulse { animation: none; stroke-dashoffset: -420; }
+  }
 </style>
