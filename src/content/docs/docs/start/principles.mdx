@@ -1,86 +1,72 @@
 ---
 title: Principles
-description: Six promises ouo11y is built by, and for each one what in the product keeps it. If we break one, it is a bug.
+description: The six principles ouo11y is built by, what in the product keeps each one, and what each one costs you.
 sidebar: { order: 1 }
-banner:
-  content: 'This page still describes rum-api and the MVP Grafana app, which were removed from ouo11y on 4 December 2026. It is being rewritten for the current stack. <a href="/docs/operate/rum-api/">What replaced them</a>.'
 ---
 
-These six promises decide what we build and what we refuse to build. Each one comes with what in the product keeps it, so you can check us. If ouo11y breaks one, email [hello@ouo11y.com](mailto:hello@ouo11y.com) and we treat it as a bug.
+These six principles decide what we build and what we refuse to build. Each one says what in the product keeps it, so you can check us, and what it costs you. If ouo11y breaks one, email [hello@ouo11y.com](mailto:hello@ouo11y.com) and we treat it as a bug.
 
-## 1. Open source
+No vendor should tell you how to observe your system. The six principles follow from that.
 
-**The promise.** You can read every line that touches your data, run it yourself, and change it.
+## 1. Keep what you already have
 
-**How the product keeps it.**
+**The principle.** ouo11y runs beside your current tools. You compare the two and decide.
+
+**What keeps it.** The collector's Sentry bridge forwards every envelope to your Sentry byte for byte, returns Sentry's answer unchanged, and then translates a copy into OpenTelemetry. Your app changes the host in its DSN and nothing else. See [Sentry bridge](/docs/operate/sentry-bridge/).
+
+**The catch.** While both run, you store the data twice. The bridge is tested with `@sentry/react-native` 8.30 to 8.32 on iOS. Android and browser SDKs are not covered yet. Bridges for PostHog and Datadog are being built.
+
+## 2. Our SDK is optional
+
+**The principle.** `@ouo11y/browser` and `@ouo11y/react-native` are shortcuts, not requirements.
+
+**What keeps it.** ouo11y reads OpenTelemetry. The fields it reads are published in [Bring your own OpenTelemetry](/docs/instrument/bring-your-own-otel/), with a browser setup that has no ouo11y code in it. There is no ouo11y backend SDK, on purpose: any OpenTelemetry SDK in any language joins the browser's traces.
+
+**The catch.** Without our SDK you write and maintain the session and replay code yourself.
+
+## 3. OpenTelemetry first, our names last
+
+**The principle.** No proprietary wire format and no private agent. Where OpenTelemetry has no convention yet, we use a name that starts with `ouo.` and give it up when a standard one arrives.
+
+**What keeps it.**
+
+- Spans, log records, metrics and replay chunks all travel as OTLP. A replay chunk is a log record with the scope `ouo.replay`.
+- The collector is an OpenTelemetry Collector, made with the OpenTelemetry Collector Builder from upstream components plus a few of ours. Its configuration is ordinary collector YAML.
+- Logs, traces and metrics are stored in Loki, Tempo and Mimir, in their own formats. You can query them without ouo11y.
+- Every `ouo.` name in use is listed with its OpenTelemetry status in [Semantic conventions](/docs/concepts/semantic-conventions/). When a standard name arrives we announce the move in [Announcements](/announcements/).
+
+**The catch.** OpenTelemetry has no standard for the contents of a replay. Web replays are rrweb events and mobile replays use our own formats, so replays are harder to move than traces and logs.
+
+## 4. Your data stays where you put it
+
+**The principle.** You pick the server, the country and how long things are kept.
+
+**What keeps it.** The whole stack runs from one Compose file on a machine you own, and your users' data is not sent to us. Retention is a setting for each kind of data. Our SDKs mask text and inputs in replays on the device, before anything is sent.
+
+**The catch.** Your server means your backups, your upgrades and your disk space.
+
+## 5. You can read all of it
+
+**The principle.** You can read the code that touches your data, run it yourself and change it.
+
+**What keeps it.** Everything is in [ouo11y/ouo11y](https://github.com/ouo11y/ouo11y).
 
 | Part | Licence |
 |---|---|
-| `@ouo11y/browser`, `@ouo11y/react-native`, the iOS SDK | Apache-2.0 |
-| The Grafana app (ouo11y RUM) | Apache-2.0 |
-| The deploy files: the compose stack, the VM files, the Helm chart | Apache-2.0 |
-| rum-api, the session and replay service | AGPL-3.0 |
-| The collector | upstream OpenTelemetry Collector components (Apache-2.0), plus five ouo11y components |
+| Browser, React Native and iOS SDKs | Apache-2.0 |
+| `ouo-go` and `@ouo11y/kit`, the libraries for your own screens | Apache-2.0 |
+| Deploy files | Apache-2.0 |
+| Muninn, the replay store | AGPL-3.0 |
+| The collector and our components for it | public, licence not stated yet |
 
-What you embed in your apps and your cluster is Apache-2.0, so it needs no legal review. The server is AGPL-3.0, so nobody can resell it as a hosted service without sharing their changes.
+What you embed in your own app is Apache-2.0. Muninn is AGPL-3.0, so anyone who offers a changed version as a service has to share the changes.
 
-**Where it stands today.** The SDK packages on npm carry their source. The container images are public on ghcr.io. The product repository is still private during early access. Everything on this site is written so that you never need the repository: every file you have to copy is on the page.
+**The catch.** We are a small team and the project is young. Expect breaking changes, listed in each release.
 
-## 2. OpenTelemetry compliant
+## 6. No bill per event
 
-**The promise.** No proprietary wire format, no private agent. If you stop using ouo11y, your instrumentation keeps working against any OTLP backend.
+**The principle.** A busy day should not cost you more because people used your app.
 
-**How the product keeps it.**
+**What keeps it.** Run it yourself and you owe us nothing. If you hire us to run it, we agree the price before we start.
 
-- Spans are OTLP spans, events are OTLP log records with an `event.name`, metrics are OTLP metrics. The SDKs are built on the OpenTelemetry JS SDK and send standard OTLP/HTTP (`/v1/traces`, `/v1/logs`).
-- The collector is an OpenTelemetry Collector, built with the OpenTelemetry Collector Builder from upstream components pinned to 0.160.0, plus a few of ours. Its configuration is ordinary collector YAML.
-- Storage is Loki, Tempo and Mimir, in their own formats. Query them with LogQL, TraceQL and PromQL in Grafana Explore, without ouo11y.
-- Attribute names follow the OpenTelemetry semantic conventions wherever one exists. See principle 6.
-
-The one thing that is not OTLP is session replay, because OpenTelemetry has no signal for it. Replay chunks are plain JSON over HTTP, through the same collector, keyed by the same `session.id`. See [Replay model](/docs/concepts/replay/).
-
-## 3. One unified, end-to-end view
-
-**The promise.** The user's tap, the request it sent, the backend spans it caused, the log lines along the way and the replay of what the user saw are on one timeline. One place to answer "what happened to this person?".
-
-**How the product keeps it.**
-
-- Every span and log record from the SDK carries `session.id` and `user.id`.
-- Outgoing `fetch` and XHR requests carry W3C `traceparent` and `baggage` with `session.id`, to the origins you list in `tracing.propagateTo`. Your backend's OpenTelemetry SDK continues the same trace, so the browser span is the root of the backend trace.
-- rum-api folds every signal with one `session.id` into one session record: status, errors, traces with links to Tempo, and the replay. The Grafana app shows them on one page.
-
-See [Architecture](/docs/concepts/architecture/) for one failed checkout, step by step.
-
-## 4. No vendor should tell you how to observe your system
-
-**The promise.** Your system, your rules. Every layer has defaults that work, and no knob is hidden.
-
-**How the product keeps it.**
-
-- The collector configuration is yours. Add a redaction processor, a sampler, a second exporter, or replace the file. In Helm, `collector.configOverride` takes a whole config.
-- rum-api reads a YAML file in the style of Loki and Tempo. Every key has an environment variable, and `-config.verify` prints the effective configuration.
-- Session timeouts, replay sampling and masking are SDK options. Retention is one setting per signal.
-- Bring your own Loki, Tempo, Mimir or Grafana: the Helm chart has an external mode, and the Grafana app runs in your own Grafana 13.0 or later.
-
-See [Customize](/docs/operate/customize/) for working snippets.
-
-## 5. We do not push you to use our SDK
-
-**The promise.** `@ouo11y/browser` and `@ouo11y/react-native` are shortcuts, not requirements.
-
-**How the product keeps it.**
-
-- ouo11y reads OpenTelemetry. An app instrumented with the plain OpenTelemetry JS SDK, `rrweb` and `web-vitals` gets the same sessions, traces and replays. The contract is published: [Bring your own OpenTelemetry](/docs/instrument/bring-your-own-otel/).
-- There is no ouo11y backend SDK, on purpose. Any OpenTelemetry SDK in any language joins the browser's traces.
-- Apps that already use the Sentry mobile SDKs can keep them: the collector's Sentry bridge forwards every envelope to Sentry unchanged and translates a copy into OpenTelemetry. See [Sentry bridge](/docs/operate/sentry-bridge/).
-- [Bring your own OpenTelemetry](/docs/instrument/bring-your-own-otel/) shows a complete browser setup with no ouo11y code in it.
-
-## 6. `ouo.*` names give way to OpenTelemetry
-
-**The promise.** Where OpenTelemetry has no convention yet, we use a name prefixed `ouo.`. Each one is a placeholder. When OpenTelemetry defines it, we move to the OpenTelemetry name.
-
-**How the product keeps it.**
-
-- Before a new `ouo.` name, we look for an OpenTelemetry convention, stable or in development, and use it if it fits.
-- When OpenTelemetry defines one, we emit both names for a migration window, the Grafana app reads both, and the change is in the changelog and in [Announcements](/announcements/).
-- The full list of every `ouo.` name in use, with its OpenTelemetry status, is public: [Semantic conventions and `ouo.*`](/docs/concepts/semantic-conventions/).
+**The catch.** Servers and people still cost money. For a very small app, a vendor's free plan can be cheaper.

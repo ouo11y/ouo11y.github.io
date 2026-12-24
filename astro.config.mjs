@@ -13,8 +13,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'ouo11y',
-      description: 'Docs for ouo11y, Open Unified Observability: OpenTelemetry-native RUM, with or without our SDK.',
-      logo: { src: './public/logo.svg', replacesTitle: false },
+      description: 'Docs for ouo11y, Open Unified Observability: open-source observability for web and mobile apps, with or without our SDK.',
+      logo: { light: './src/assets/wordmark-charcoal.svg', dark: './src/assets/wordmark-chalk.svg', replacesTitle: true },
       favicon: '/logo.svg',
       customCss: ['./src/styles/starlight.css'],
       social: [

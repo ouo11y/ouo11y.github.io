@@ -20,11 +20,13 @@ npm run build      # dist/, what Pages serves
 | Path | What |
 |---|---|
 | `src/pages/index.astro` | the landing page |
+| `src/data/status.ts` | "What works today" on the landing page: update it when the product changes |
 | `src/content/docs/docs/` | docs pages (Starlight), served under `/docs/`; the sidebar is in `astro.config.mjs` |
 | `src/content/blog/` | know-how, tips and tricks |
 | `src/content/newsletter/` | the monthly o11y radar: OpenTelemetry and vendor news, every item with a source link |
 | `src/content/announcements/` | ouo11y releases and news |
-| `src/lib/site.ts` | site name, contact emails, section blurbs |
+| `src/lib/site.ts` | site name, contact emails, section blurbs, and the ouo11y Cloud address (empty until it opens) |
+| `src/styles/global.css` | colors and type, from the identity kit in `ouo11y/brand` |
 | `public/CNAME` | the custom domain, `ouo11y.com` |
 
 ## Write a post

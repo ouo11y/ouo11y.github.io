@@ -1,21 +1,21 @@
 /* Diagram tokens: work on Starlight pages (--sl-*) and on site pages (--bg, --ink, ...). */
 .dg {
   --dg-bg: var(--sl-color-bg-nav, var(--bg-2, #fff));
-  --dg-node: var(--sl-color-bg, var(--bg, #faf9f5));
-  --dg-ink: var(--sl-color-white, var(--ink, #1a1915));
-  --dg-ink-2: var(--sl-color-gray-2, var(--ink-2, #5e5b52));
-  --dg-ink-3: var(--sl-color-gray-3, var(--ink-3, #6f6c62));
-  --dg-line: var(--sl-color-hairline, var(--line, #e8e5da));
-  --dg-accent: var(--sl-color-accent, var(--accent, #ad4f2c));
-  --dg-accent-soft: var(--sl-color-accent-low, var(--accent-soft, #f7ece5));
+  --dg-node: var(--sl-color-bg, var(--bg, #f1f3ea));
+  --dg-ink: var(--sl-color-white, var(--ink, #1b1d19));
+  --dg-ink-2: var(--sl-color-gray-2, var(--ink-2, #474d44));
+  --dg-ink-3: var(--sl-color-gray-3, var(--ink-3, #535950));
+  --dg-line: var(--sl-color-hairline, var(--line, #d2d7cc));
+  --dg-accent: var(--sl-color-accent, var(--accent, #506a09));
+  --dg-accent-soft: var(--sl-color-accent-low, var(--accent-soft, #e4ebcf));
   --dg-ok: #4f8a3f; --dg-warn: #c27a1e; --dg-bad: #c84a3a; --dg-info: #7a5fb0;
   margin: 1.5rem 0;
   padding: 20px;
   border: 1px solid var(--dg-line);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--dg-bg);
   color: var(--dg-ink);
-  font-family: var(--sl-font, ui-sans-serif, system-ui, sans-serif);
+  font-family: var(--sl-font, var(--sans, system-ui, sans-serif));
   font-size: 14px;
   line-height: 1.4;
 }

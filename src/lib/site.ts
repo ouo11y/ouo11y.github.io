@@ -5,6 +5,8 @@ export const site = {
   tagline: 'Open Unified Observability',
   github: 'https://github.com/ouo11y',
   repo: 'https://github.com/ouo11y/ouo11y',
+  // ouo11y Cloud's address. Leave empty until it opens: the homepage then offers email instead.
+  cloud: '',
   // Shown on the site. Google Workspace aliases of one mailbox; a catch-all takes the rest.
   email: {
     hello: 'hello@ouo11y.com',
