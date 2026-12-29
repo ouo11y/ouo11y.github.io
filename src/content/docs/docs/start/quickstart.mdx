@@ -2,6 +2,8 @@
 title: Run the stack
 description: The whole ouo11y stack (collector, Loki, Tempo, Mimir, rum-api, Grafana) from one compose file, with its ports, its credentials, and a first session sent with curl.
 sidebar: { order: 3 }
+banner:
+  content: 'This page still describes rum-api and the MVP Grafana app, which were removed from ouo11y on 4 December 2026. It is being rewritten for the current stack. <a href="/docs/operate/rum-api/">What replaced them</a>.'
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -193,4 +195,4 @@ docker compose down -v
 
 ## Next
 
-Send real telemetry: with [the SDK](/docs/instrument/ouo-sdk/), with [plain OpenTelemetry](/docs/instrument/bring-your-own-otel/), or by building [Tiny Shop](/docs/quickstarts/1-tiny-shop/) against this stack.
+Send real telemetry: with [the SDK](/docs/instrument/ouo-sdk/), with [plain OpenTelemetry](/docs/instrument/bring-your-own-otel/), or follow the [quickstarts](/docs/quickstarts/) when they land.
