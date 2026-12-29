@@ -1,0 +1,250 @@
+---
+title: "The o11y radar #8, week of 21 December 2026: Grafana fixes a critical flaw in SQL expressions, the OpenTelemetry injector stops leaking root-only files, Ruby counters are corrected"
+description: Grafana patched six release lines, one fix rated critical; OpenTelemetry injector 0.12.2 closes a hole that let any local user read root-only files; Ruby's metrics SDK stops inflating asynchronous counters; and the project's meetings are off until January.
+date: 2026-12-29
+issue: 8
+tags: [opentelemetry, security, grafana, ruby, vendors, newsletter]
+inThisIssue:
+  - text: "Grafana: a critical flaw in SQL expressions, fixed in 12.4.18 to 13.4.1"
+    href: "#grafana-security"
+  - text: "OpenTelemetry injector 0.12.2: any local user could read root-only files"
+    href: "#injector-0-12-2"
+  - text: "Ruby metrics SDK 0.24.1 stops adding up asynchronous counters"
+    href: "#ruby-async-sum"
+  - text: "Merged for January: what changes in the next Java, Python and GenAI releases"
+    href: "#merged-for-january"
+  - text: "Swift: a malformed `traceparent` could crash an app on the 2.x core library"
+    href: "#client-side-week"
+  - text: "Reading: where trace context gets lost in Kafka and RabbitMQ, language by language"
+    href: "#read-brokers"
+---
+import Item from '../../components/newsletter/Item.astro';
+import ReleaseRadar from '../../components/newsletter/ReleaseRadar.astro';
+
+This issue covers 21 to 27 December. OpenTelemetry was on its end-of-year break, so it is a short
+one. Two security fixes are worth your time before the holidays end: one for
+[Grafana](#grafana-security), one for the [OpenTelemetry injector](#injector-0-12-2).
+
+## OpenTelemetry
+
+Nothing changed maturity this week, and neither the specification nor the semantic conventions had
+a release.
+
+<Item id="injector-0-12-2" title="OpenTelemetry injector 0.12.2: any local user could read root-only files" label="security" date="2026-12-21"
+  why="The injector is what the OpenTelemetry Linux packages use to instrument every process on a host, so it sits in `/etc/ld.so.preload`. In that position, 0.12.1 and earlier let an unprivileged user print files such as `/etc/shadow` or private keys. The advisory rates it medium (5.5) because it needs a local account; a compromised service account is one."
+  todo="On Debian and Ubuntu, run `sudo apt update` and `sudo apt-get install --only-upgrade opentelemetry-injector`; on RPM distributions, `sudo dnf upgrade opentelemetry-injector`. Check that you have 0.12.2. If you cannot upgrade yet, take the library out of `/etc/ld.so.preload`. If untrusted users had access to an affected host, treat the secrets on it as exposed. Splunk's auto-instrumentation package bundles the injector too: its 0.167.0 release of 18 December pins 0.11.0, so watch for the next one."
+  sources={[
+    { label: 'Advisory GHSA-c345-qx5j-77x6', href: 'https://github.com/open-telemetry/opentelemetry-injector/security/advisories/GHSA-c345-qx5j-77x6' },
+    { label: 'opentelemetry-injector v0.12.2', href: 'https://github.com/open-telemetry/opentelemetry-injector/releases/tag/v0.12.2' },
+    { label: 'Splunk 0.167.0: pinned injector version', href: 'https://github.com/signalfx/splunk-otel-collector/blob/v0.167.0/instrumentation/packaging/injector-release.txt' },
+  ]}
+  deeper={[{ label: 'The o11y radar #6: the signed Linux packages', href: '/newsletter/2026-12-15/#linux-packages' }]}>
+
+Released 21 December. The injector took the path of its configuration file from an environment
+variable, even inside programs that run as root on behalf of a normal user, and it printed every
+line it could not parse. Pointing the variable at a secret file was enough to read it. Version
+0.12.2 ignores those variables in such programs and logs a line number in place of the line. The
+project's APT repositories already serve it. Systems built on musl, such as Alpine, are not
+affected.
+
+</Item>
+
+<Item id="ruby-async-sum" title="Ruby metrics SDK 0.24.1 stops adding up asynchronous counters" label="release" date="2026-12-22"
+  why="An asynchronous counter reports a total it already knows. The SDK added each reading to the last one, so a steady total of 1000 was exported as 1000, 2000, 3000. Any rate or alert built on such a metric has been wrong."
+  todo="If you use observable counters in Ruby, upgrade `opentelemetry-metrics-sdk` to 0.24.1 and expect those series to drop to their real values. Recheck alert thresholds that were tuned on the inflated numbers."
+  sources={[
+    { label: 'opentelemetry-metrics-sdk v0.24.1', href: 'https://github.com/open-telemetry/opentelemetry-ruby/releases/tag/opentelemetry-metrics-sdk%2Fv0.24.1' },
+    { label: 'PR #2492', href: 'https://github.com/open-telemetry/opentelemetry-ruby/pull/2492' },
+  ]}>
+
+Released 22 December. Cumulative export now sends the latest reading, delta export sends the change
+since the last collection, and a lower reading on a counter that should only rise counts as a reset.
+Callbacks also run once per collection, no longer once per view. A matching OTLP metrics exporter,
+0.15.2, stops exporting after shutdown.
+
+</Item>
+
+<Item id="merged-for-january" title="Merged for January: Java, Python and the GenAI conventions" label="new" date="2026-12-23"
+  why="These are on the main branches and in no release yet. Two of them can change what arrives at your back end after an upgrade."
+  todo="Nothing to install yet. If a Python exporter's endpoint answers with a redirect, configure the final URL now. If you add up tokens over agent spans, read the GenAI change first."
+  sources={[
+    { label: 'Java PR #9110', href: 'https://github.com/open-telemetry/opentelemetry-java/pull/9110' },
+    { label: 'Python PR #6145', href: 'https://github.com/open-telemetry/opentelemetry-python/pull/6145' },
+    { label: 'GenAI PR #890: agent token usage', href: 'https://github.com/open-telemetry/semantic-conventions-genai/pull/890' },
+    { label: 'GenAI PR #893: request parameters', href: 'https://github.com/open-telemetry/semantic-conventions-genai/pull/893' },
+    { label: 'GenAI PR #789: cached responses', href: 'https://github.com/open-telemetry/semantic-conventions-genai/pull/789' },
+  ]}>
+
+- **Java:** histograms drop `NaN` and infinite values before they touch the sum, minimum, maximum or exemplars, as [specification 1.64.0](/newsletter/2026-12-22/#spec-1-64) recommends.
+- **Python:** the Zipkin exporters, and OTLP over HTTP with older `urllib3` versions, no longer follow redirects. A 3xx answer counts as a failed export.
+- **GenAI conventions:** token usage on an internal agent span counts only that agent's own model calls, not its sub-agents, so a sum over a trace does not count twice. Request parameters such as temperature leave that span. A new `gen_ai.response.cached` marks answers that came whole from a cache.
+
+</Item>
+
+## Release radar
+
+<ReleaseRadar
+  from="2026-12-20"
+  to="2026-12-28"
+  caption="Dates are GitHub release dates (UTC). Outlined dots are security fixes or breaking changes."
+  releases={[
+    { area: 'Injector', project: 'opentelemetry-injector', version: 'v0.12.2', date: '2026-12-21', kind: 'security', change: 'Ignores configuration variables in setuid programs. See [above](#injector-0-12-2).', href: 'https://github.com/open-telemetry/opentelemetry-injector/releases/tag/v0.12.2' },
+    { area: 'Swift', project: 'opentelemetry-swift-core', version: '2.6.1', date: '2026-12-21', change: 'A malformed `traceparent` no longer crashes the app. See [below](#client-side-week).', href: 'https://github.com/open-telemetry/opentelemetry-swift-core/releases/tag/2.6.1' },
+    { area: 'OTel Arrow', project: 'otel-arrow (Go)', version: 'v0.60.7', date: '2026-12-21', change: 'Stops merging two resources whose attributes differ only in value type or contain separator characters.', href: 'https://github.com/open-telemetry/otel-arrow/releases/tag/go%2Fv0.60.7' },
+    { area: 'OTel Arrow', project: 'otap-dataflow (Rust)', version: 'v0.71.0', date: '2026-12-21', kind: 'breaking', change: 'The metrics of the background auth extensions are renamed and split by `outcome`.', href: 'https://github.com/open-telemetry/otel-arrow/releases/tag/rust%2Fotap-dataflow%2Fv0.71.0' },
+    { area: 'Ruby', project: 'opentelemetry-ruby metrics SDK', version: 'v0.24.1', date: '2026-12-22', change: 'Asynchronous sums record absolute values. See [above](#ruby-async-sum).', href: 'https://github.com/open-telemetry/opentelemetry-ruby/releases/tag/opentelemetry-metrics-sdk%2Fv0.24.1' },
+  ]}
+/>
+
+No releases in the window from the Collector, the specification, the conventions, OTLP, JavaScript,
+the browser repository, Java, Python, Go, .NET, the operator or Android.
+
+## Client-side and RUM
+
+<Item id="client-side-week" title="Swift: a malformed `traceparent` could crash an app" label="release" date="2026-12-21"
+  why="An app that reads trace headers it did not write should survive a bad one. On the 2.x core library, a header with a wrong character in the version field ended the process."
+  todo="If you depend on `opentelemetry-swift-core`, take 2.6.1. Version 3.0.0 of `opentelemetry-swift` already has the check. If you extract B3 headers, a similar fix is merged there but not released."
+  sources={[
+    { label: 'opentelemetry-swift-core 2.6.1', href: 'https://github.com/open-telemetry/opentelemetry-swift-core/releases/tag/2.6.1' },
+    { label: 'swift-core PR #137', href: 'https://github.com/open-telemetry/opentelemetry-swift-core/pull/137' },
+    { label: 'opentelemetry-swift PR #1388: B3', href: 'https://github.com/open-telemetry/opentelemetry-swift/pull/1388' },
+    { label: 'opentelemetry-browser issue #627: body size', href: 'https://github.com/open-telemetry/opentelemetry-browser/issues/627' },
+    { label: 'opentelemetry-browser issue #629: HTTP version', href: 'https://github.com/open-telemetry/opentelemetry-browser/issues/629' },
+  ]}
+  deeper={[{ label: 'Browser SIG, 17 December 2026 (part 10)', href: '/blog/otel-browser-sig-2026-12-17/' }]}>
+
+Released 21 December. The release notes also repeat that development of `swift-core` is paused:
+the work has moved back into `opentelemetry-swift`, and the core repository will only receive copies
+for existing users.
+
+The Browser SIG did not meet. Two issues opened in its repository are worth knowing about.
+`fetch()` spans report a wrong `http.request.body.size` when request size measuring is on and a
+`Request` carries a binary body, and a proposal would add the HTTP version to fetch and XHR spans.
+Both are open.
+
+</Item>
+
+## Vendors
+
+Only what each company announced itself, in our words. Nothing here is an endorsement.
+
+<Item id="grafana-security" title="Grafana fixes a critical flaw in SQL expressions, and two high ones" label="security" date="2026-12-22"
+  why="Grafana is the front end of many OpenTelemetry stacks, and the critical one needs only the Viewer role, or no account at all where anonymous viewing is on. It can crash the server and could be used to run code as the Grafana process. SQL expressions are on by default since 13.1.0."
+  todo="Upgrade to the patch of your line: 13.4.1, 13.3.4, 13.2.9, 13.1.13, 13.0.16 or 12.4.18. If you cannot upgrade today, turn off the `sqlExpressions` feature toggle, which prevents the critical flaw but not the others. The CVE record also lists versions in the 12.1, 12.2 and 12.3 lines, where the feature is off unless you enabled it; we found no new patch for those lines, so plan a move to 12.4.18 or later."
+  sources={[
+    { label: 'CVE-2026-142621, record by Grafana', href: 'https://www.cve.org/CVERecord?id=CVE-2026-142621' },
+    { label: 'Grafana security advisories', href: 'https://grafana.com/security/security-advisories/' },
+    { label: 'CVE-2026-130389', href: 'https://grafana.com/security/security-advisories/cve-2026-130389/' },
+    { label: 'CVE-2026-130388', href: 'https://grafana.com/security/security-advisories/cve-2026-130388/' },
+    { label: 'Grafana 13.4.1', href: 'https://github.com/grafana/grafana/releases/tag/v13.4.1' },
+    { label: 'Grafana 12.4.18', href: 'https://github.com/grafana/grafana/releases/tag/v12.4.18' },
+  ]}>
+
+Six release lines were patched on 22 December.
+
+- **CVE-2026-142621, critical (9.2):** a race condition in SQL expressions can corrupt the server's memory when a Viewer submits a crafted query.
+- **CVE-2026-130389, high (7.6):** a crafted Explore link runs JavaScript in the session of the signed-in user who opens it, through an icon in the node graph.
+- **CVE-2026-130388, high (7.1):** an Editor can gain lasting admin rights on a dashboard by moving it into a folder they administer.
+
+The releases also fix medium-rated flaws in the plugin sandbox, file provisioning, Git Sync and the
+Loki data source; which ones apply depends on your line.
+
+</Item>
+
+<Item id="vendors-week" title="Datadog, Sentry, Dynatrace and Dash0" label="vendor" date="2026-12-23"
+  why="A quiet week of additions. The Sentry change is the one that alters existing data: proxy spans get new names."
+  todo="Nothing to do unless you use these products. On Sentry with Next.js, check saved queries and sampling rules that match `middleware GET`."
+  sources={[
+    { label: 'Datadog: serverless Single Step Instrumentation', href: 'https://www.datadoghq.com/blog/serverless-single-step-instrumentation/' },
+    { label: 'Datadog: ECS Managed Instances logs', href: 'https://www.datadoghq.com/blog/ecs-managed-instances-log-collection/' },
+    { label: 'Sentry: Next.js, one trace', href: 'https://sentry.io/changelog/nextjs-proxy-one-trace' },
+    { label: 'Dynatrace: event correlation rules', href: 'https://www.dynatrace.com/news/blog/customize-dynatrace-event-correlation-rules-with-ai/' },
+    { label: 'Dash0 changelog', href: 'https://dash0.com/changelog' },
+  ]}>
+
+- **Datadog** (23 December): Single Step Instrumentation covers Amazon ECS on Fargate, Google Cloud Run, Azure Container Apps and Linux web apps on Azure App Service, set up from the deployment tooling. A day earlier: from Agent 7.87.0, container logs on ECS Managed Instances are read by the Agent daemon, without a sidecar.
+- **Sentry** (21 December): with `@sentry/nextjs` 11.28.0 and Next.js 16.4.3 or later, the proxy, the server render and the page load share one trace, and proxy spans are named after the route.
+- **Dynatrace** (21 December): customers can switch the predefined rules that group alert events into problems on or off, and add their own.
+- **Dash0** (24 December): its agent summarises a browser session in chapters, linked to the replay, and tags how the session ended.
+
+</Item>
+
+## Community and events
+
+<Item id="otel-break" title="OpenTelemetry meetings are off until January" label="event" date="2026-12-21"
+  why="Reviews and answers will be slower than usual, and SIG meetings listed in the calendar for these days do not take place."
+  todo="Hold questions for the SIGs until the first full week of January."
+  sources={[{ label: 'OpenTelemetry end-of-year break', href: 'https://opentelemetry.io/announcements/end-of-year-break/' }]}>
+
+All project meetings are cancelled from 21 December to 1 January. No new event dates came out this
+week; those for FOSDEM and KubeCon + CloudNativeCon Europe are in
+[issue #6](/newsletter/2026-12-15/#events-dates).
+
+</Item>
+
+## Reading list
+
+Posts from the window that taught us something, summarised in our words.
+
+<Item id="read-brokers" title="When OpenTelemetry context survives a message broker, and when it doesn't" label="read" date="2026-12-25"
+  why="A lost trace at a queue looks like a normal new trace, so your back end will not tell you. This table does, for the versions it tested."
+  sources={[{ label: 'Joe Horsnell (Signadot), CNCF blog', href: 'https://www.cncf.io/blog/2026/12/25/when-opentelemetry-context-survives-a-message-broker-and-when-it-doesnt/' }]}
+  deeper={[{ label: 'End-to-end observability, part 2: queues', href: '/blog/e2e-observability-2-queues/' }]}>
+
+The author ran nine OpenTelemetry setups in eight languages against real Kafka and RabbitMQ
+brokers. Publishing kept the context in eight of them; consuming lost the trace, the baggage or
+both in five, and only Java and Node.js passed everything without code changes.
+
+</Item>
+
+<Item id="read-tail-sampling" title="Balance tail sampling collectors by load, not by trace ID" label="read" date="2026-12-21"
+  why="A vendor's post about its own product, but the problem it describes is in every upstream tail sampling setup, and the measurements are included."
+  sources={[{ label: 'Blair Rampling, Dash0 blog', href: 'https://dash0.com/blog/balance-tail-sampling-collectors-by-load-not-by-trace-id' }]}
+  deeper={[{ label: 'The math of sampling', href: '/blog/math-sampling/' }]}>
+
+Upstream tail sampling needs all spans of a trace on one Collector, so the load balancing exporter
+picks by a hash of the trace ID and keeps feeding an instance that is already struggling. Dash0
+moves the decision out of the Collector, which lets Envoy route by the load each instance reports;
+with one exporter stalled in their test, round robin had about 262,000 spans refused and
+load-based routing none.
+
+</Item>
+
+<Item id="read-health-checks" title="Keep health checks out of traces with sampling rules in a file" label="read" date="2026-12-23"
+  why="Probe traffic is a common source of useless spans. The configuration format is OpenTelemetry's own, although rule-based sampling in it is still experimental."
+  sources={[{ label: 'Riccardo Magliocchetti, Elastic Observability Labs', href: 'https://www.elastic.co/observability-labs/blog/opentelemetry-sampling-exclude-health-checks' }]}
+  deeper={[{ label: 'Declarative configuration, hands-on', href: '/blog/declarative-configuration-hands-on/' }]}>
+
+A runnable Flask example drops spans by URL path, user agent or your own attribute, with no sampler
+in code. It shows the two mistakes that make a rule do nothing: placing it after parent-based
+sampling, and matching an attribute that is set after the span has started.
+
+</Item>
+
+<Item id="read-micro-frontends" title="One browser agent for many micro frontends" label="read" date="2026-12-22"
+  why="Worth reading if several teams ship into one page: the approach works with any OTLP back end, although the example uses Elastic's distribution."
+  sources={[{ label: 'David Luna, Elastic Observability Labs', href: 'https://www.elastic.co/observability-labs/blog/micro-frontend-instrumentation-edot-browser' }]}
+  deeper={[{ label: 'RUM without our SDK', href: '/blog/rum-without-our-sdk/' }]}>
+
+The post argues for a single SDK in the shell, so the page keeps one session and one document load,
+and for a `team.name` attribute on every span and log record so each team can filter to its own
+part. The sample is a photo gallery built with Module Federation.
+
+</Item>
+
+<Item id="read-kubecon" title="Observability notes from KubeCon in Salt Lake City" label="read" date="2026-12-22"
+  why="A short list of which recorded talks to watch, sorted by how deep you want to go."
+  sources={[{ label: 'Zhu Jiekun (VictoriaMetrics), CNCF blog', href: 'https://www.cncf.io/blog/2026/12/22/kubecon-cloudnativecon-north-america-2026-observability-notes-from-a-13000-kilometer-journey-to-salt-lake-city/' }]}>
+
+The author picks talks on how OpenTelemetry and Prometheus fit together, on where to sample, on
+what the many memory metrics mean, and on Yahoo's two-stage aggregation of Istio metrics. One point
+on sampling stands out: the later in the pipeline you drop data, the more you have already paid for it.
+
+</Item>
+
+## From ouo11y
+
+No new posts or announcements from us this week.
+
+Seen something we should cover next week, or a mistake? Write to
+[news@ouo11y.com](mailto:news@ouo11y.com).
